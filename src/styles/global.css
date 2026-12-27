@@ -179,6 +179,10 @@ a {
   isolation: isolate;
   padding-block: max(6rem, 13svh);
 }
+/* Allocate the opening shot while the curtain is still up. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero__still, .hero__inner { will-change: transform, opacity; }
+}
 .hero__still {
   position: absolute;
   inset: 0;
