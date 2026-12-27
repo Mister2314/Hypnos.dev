@@ -10,6 +10,8 @@
  * `getBoundingClientRect().top`-undan hesablayır, indeks isə `WORLDS`-dən gəlir.
  * İkisi sürüşsə, rəng bir fəsil geri qalır və bunu **gözlə görmək çətindir.**
  */
+import { useLayoutEffect, useRef } from 'react'
+import { restoreReading } from './lib/reading'
 import Backdrop from './components/Backdrop'
 import ChapterNav from './components/ChapterNav'
 import Cursor from './components/Cursor'
@@ -26,16 +28,18 @@ import TheCounterweight from './sections/TheCounterweight'
 import SapereAude from './sections/SapereAude'
 import Work from './sections/Work'
 import Questions from './sections/Questions'
-import Contact from './sections/Contact'
+import Contact, { useContactState } from './sections/Contact'
 import Signature from './sections/Signature'
 import { useLang } from './lib/i18n'
 
 export default function App() {
   // v14: key={lang} QAYTARILDI — dil dəyişəndə tam remount GSAP vəziyyətini
   // sıfırdan qurur (stale trigger/text-itməsi sinifi mümkün deyil).
-  // Video sıçraması blob keşi ilə həll olunur: kadrlar lokal keşdən 1-2
-  // kadrda bərpa olunur (sequence.ts blobCache). Videolara başqa dəymir.
+  // useFilm mövcud kanvası saxlayır, restoreReading animasiyanı davam etdirir.
   const lang = useLang()
+  const contact = useContactState()
+  const selection = useRef({ project: 0, question: 0, intro: 0 })
+  useLayoutEffect(restoreReading, [lang])
   return (
     <>
       <Preloader />
@@ -47,15 +51,15 @@ export default function App() {
       <Cursor />
 
       <main key={lang}>
-        <Hero />
+        <Hero playback={selection.current} />
         <TheLeap />
         <Summer />
         <SpeakOrDie />
         <TheCounterweight />
         <SapereAude />
-        <Work />
-        <Questions />
-        <Contact />
+        <Work selection={selection.current} />
+        <Questions selection={selection.current} />
+        <Contact state={contact} />
         <Signature />
       </main>
 

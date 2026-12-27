@@ -1,35 +1,26 @@
-
-
-import { Fragment, useEffect, useRef } from 'react'
+import { useScene } from '../lib/reading'
+import { Fragment, useRef } from 'react'
 import Line from '../components/Line'
-import { ambient, eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
+import { ambient, eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 import { LEAP } from '../lib/site'
 import { useCopy } from '../lib/i18n'
-import { mountSequence } from '../lib/sequence'
+import { useFilm } from '../lib/sequence'
 
 export default function TheLeap() {
   const ref = useRef<HTMLElement>(null)
   const copy = useCopy()
   const nahWords = copy.leapNah.split(' ')
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const { host, canvasRef } = useFilm('leap__video', {
+    highDir: 'leap/frames-1440',
+    lowDir: 'leap/frames-960',
+    poster: 'leap/poster-1920.webp',
+    // v20: mobil portret kəsimdə Miles-in üzü sağ-mərkəzdədir (~0.68) —
+    // kadro onu mərkəzə alır (şəkilə özüm baxıb təyin etdim)
+    focusXMobile: 0.72,
+    ease: 0.07,
+  })
 
-  useEffect(
-    () =>
-      mountSequence({
-        canvas: canvasRef.current!,
-        trigger: ref.current,
-        highDir: 'leap/frames-1440',
-        lowDir: 'leap/frames-960',
-        poster: 'leap/poster-1920.webp',
-        // v20: mobil portret kəsimdə Miles-in üzü sağ-mərkəzdədir (~0.68) —
-        // kadro onu mərkəzə alır (şəkilə özüm baxıb təyin etdim)
-        focusXMobile: 0.72,
-        ease: 0.07,
-      }),
-    [],
-  )
-
-  useGSAP(
+  useScene(
     () => {
       const q = gsap.utils.selector(ref)
       const echoes = q('.leap__echo')
@@ -48,19 +39,19 @@ export default function TheLeap() {
       // viewport exactly when the existing frame sequence takes control.
       const entry = gsap.timeline({
         defaults: { ease: 'none' },
-        scrollTrigger: { trigger: ref.current, start: 'top bottom', end: 'top top', scrub: true },
+        scrollTrigger: { id: 'leap-entry', trigger: ref.current, start: 'top bottom', end: 'top top', scrub: true },
       })
       entry.from(q('.leap__stage'), {
         scale: 0.66, rotation: -3.5, transformOrigin: '50% 0%', duration: 1,
       }, 0)
       entry.fromTo(q('.leap__stage'), { yPercent: 4 }, { yPercent: -12, duration: .52, ease: 'sine.inOut' }, 0)
         .to(q('.leap__stage'), { yPercent: 0, duration: .48, ease: 'sine.inOut' }, .52)
-      entry.from(q('.leap__inner'), { opacity: 0, y: 35, duration: 0.34 }, 0.66)
+      entry.from(q('.leap__inner'), { opacity: 0, y: 24, duration: .17 }, .83)
       entry.to(q('.leap__frame'), { opacity: 0, duration: 0.32 }, 0.68)
 
       gsap.set(words, {
         opacity: 0,
-        x: () => gsap.utils.random(-14, 14),
+        x: (i: number) => i % 2 ? -12 : 12,
       })
 
       const tl = gsap.timeline({
@@ -69,6 +60,7 @@ export default function TheLeap() {
           trigger: ref.current,
           start: 'top top',
           end: 'bottom bottom',
+          id: 'leap',
           scrub: 0.7,
         },
       })
@@ -82,7 +74,7 @@ export default function TheLeap() {
 
       tl.from(
         q('.leap__quote .rv'),
-        { yPercent: 110, duration: 0.06, ease: 'steps(3)', stagger: 0.012 },
+        { yPercent: 60, opacity: 0, duration: .08, ease: 'power2.out', stagger: { amount: .10 } },
         0.02,
       )
 
@@ -95,14 +87,14 @@ export default function TheLeap() {
           x: 0,
           duration: 0.08,
           ease: 'power3.out',
-          stagger: 0.012,
+          stagger: { amount: .07 },
         },
         0.5,
       )
 
       // Fade a pre-painted pair of offset inks. Avoid rasterizing a new
       // text shadow for each word on each frame of the jump.
-      tl.to(echoes, { opacity: 0, duration: .08, ease: 'power3.out', stagger: .012 }, .5)
+      tl.to(echoes, { opacity: 0, duration: .08, ease: 'power3.out', stagger: { amount: .07 } }, .5)
       tl.to(echoes, { opacity: .8, duration: .015 }, .73)
       tl.to(echoes, { opacity: 0, duration: .02 }, .745)
 
@@ -111,13 +103,13 @@ export default function TheLeap() {
 
       ambient(q('.leap__source'), { y: -2 }, 9)
     },
-    { scope: ref, dependencies: [copy] },
+    ref,
   )
 
   return (
     <section className="section section--leap" data-world="leap" id="leap" ref={ref}>
       <div className="leap__stage">
-        <canvas ref={canvasRef} className="leap__video" aria-hidden="true" />
+        <div ref={host} style={{ display: 'contents' }} />
         <div className="leap__halftone" aria-hidden="true" />
         <div className="leap__scrim" aria-hidden="true" />
 

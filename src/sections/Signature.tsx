@@ -1,8 +1,9 @@
+import { useScene } from '../lib/reading'
 import { useRef } from 'react'
 import Line from '../components/Line'
 import SocialLinks from '../components/SocialLinks'
 import { PROJECTS, SITE } from '../lib/site'
-import { eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
+import { eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
 
 export default function Signature() {
@@ -10,7 +11,7 @@ export default function Signature() {
   const copy = useCopy()
   const pen = useRef<gsap.core.Timeline | null>(null)
 
-  useGSAP(
+  useScene(
     () => {
       const q = gsap.utils.selector(ref)
 
@@ -29,7 +30,7 @@ export default function Signature() {
         duration: 0.9,
         stagger: 0.045,
         ease: 'power3.out',
-        scrollTrigger: { trigger: q('.signature__close')[0], start: 'top 82%' },
+        scrollTrigger: { id: 'signature__close', trigger: q('.signature__close')[0], start: 'top 82%' },
       })
 
       gsap.from(q('.signature__social li, .signature__work li'), {
@@ -38,7 +39,7 @@ export default function Signature() {
         duration: 0.7,
         stagger: 0.08,
         ease: 'power3.out',
-        scrollTrigger: { trigger: q('.signature__social')[0], start: 'top 92%' },
+        scrollTrigger: { id: 'signature__social', trigger: q('.signature__social')[0], start: 'top 92%' },
       })
 
       gsap.from(q('.signature__rule'), {
@@ -46,11 +47,11 @@ export default function Signature() {
         transformOrigin: 'left center',
         duration: 1.2,
         ease: 'power3.inOut',
-        scrollTrigger: { trigger: q('.signature__rule')[0], start: 'top 96%' },
+        scrollTrigger: { id: 'signature__rule', trigger: q('.signature__rule')[0], start: 'top 96%' },
       })
 
       const writing = gsap.timeline({
-        scrollTrigger: { trigger: q('.signature__title-mask')[0], start: 'top 91%', once: true },
+        scrollTrigger: { id: 'signature__title-mask', trigger: q('.signature__title-mask')[0], start: 'top 91%' },
       })
       pen.current = writing
       for (const stroke of ref.current!.querySelectorAll<SVGPathElement>('.signature__ink path')) {
@@ -65,10 +66,10 @@ export default function Signature() {
         y: 14,
         duration: 0.8,
         ease: 'power3.out',
-        scrollTrigger: { trigger: q('.signature__mark')[0], start: 'top 96%' },
+        scrollTrigger: { id: 'signature__mark', trigger: q('.signature__mark')[0], start: 'top 96%' },
       })
     },
-    { scope: ref, dependencies: [copy] },
+    ref,
   )
 
   return (
@@ -80,14 +81,14 @@ export default function Signature() {
       <SocialLinks signature />
 
       <ul className="signature__work">
-        {PROJECTS.map((p) => (
+        {PROJECTS.slice(0, 2).map((p) => (
           <li key={p.title}>
-            {p.href ? (
+            {p.published && p.href ? (
               <a href={p.href} target="_blank" rel="noreferrer noopener">
                 {p.title}
               </a>
             ) : (
-              <span>{p.title} · {copy.projects.find(project => project.title === p.title)?.blurb}</span>
+              <span>{p.title} · {copy.workLine}</span>
             )}
           </li>
         ))}

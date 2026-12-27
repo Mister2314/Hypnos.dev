@@ -1,10 +1,9 @@
-
-
-import { useEffect, useRef } from 'react'
-import { ambient, eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
+import { useScene } from '../lib/reading'
+import { useRef } from 'react'
+import { ambient, eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 import { SPEAK } from '../lib/site'
 import { useCopy } from '../lib/i18n'
-import { mountSequence } from '../lib/sequence'
+import { useFilm } from '../lib/sequence'
 
 // Paint the soft outline once. Scrubbing only crossfades the two layers.
 function FocusText({ text }: { text: string }) {
@@ -22,22 +21,14 @@ export default function SpeakOrDie() {
   const sq = copy.speakQ
   const pivot = sq.words[sq.speak]
   const [before, after] = copy.speakAnswer.split(pivot)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const { host } = useFilm('speak__video', {
+    highDir: 'speak/frames-1280',
+    lowDir: 'speak/frames-854',
+    poster: 'speak/poster-1280.webp',
+    ease: 0.08,
+  })
 
-  useEffect(
-    () =>
-      mountSequence({
-        canvas: canvasRef.current!,
-        trigger: ref.current,
-        highDir: 'speak/frames-1280',
-        lowDir: 'speak/frames-854',
-        poster: 'speak/poster-1280.webp',
-        ease: 0.08,
-      }),
-    [],
-  )
-
-  useGSAP(
+  useScene(
     () => {
       const q = gsap.utils.selector(ref)
 
@@ -51,67 +42,42 @@ export default function SpeakOrDie() {
         return
       }
 
-      // v19: "?" də söz qrupunun giriş effektinə daxildir (əvvəl effektsiz
-      // dayanırdı — ambient onun opacity-sini üstələyirdi)
-      gsap.from(q('.speak__source span'), {
-        opacity: 0,
-        y: 10,
-        duration: 0.7,
-        ease: 'power2.out',
-        scrollTrigger: { trigger: q('.speak__source')[0], start: 'top 92%' },
-      })
-
       const tl = gsap.timeline({
         defaults: { ease: 'none', duration: 1 },
         scrollTrigger: {
           trigger: ref.current,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 0.6,
+          id: 'speak',
+          scrub: .42,
           invalidateOnRefresh: true,
         },
       })
 
-      // v28: sual sözləri də SCRUB-a bağlıdır — əvvəl ayrı trigger idi və
-      // fəsil ekrana gəlməmiş oynayıb bitirdi (sahibin şikayəti: "effektsiz qalıb").
-      tl.from(
-        q('.speak__word, .speak__qmark'),
-        {
-          yPercent: 70,
-          opacity: 0,
-          duration: 0.16,
-          stagger: 0.012,
-          ease: 'power3.out',
-        },
-        0,
-      )
-
-      tl.from(q('.speak__question .speak__ink'), {
-        opacity: 0, duration: 0.13, stagger: 0.012, ease: 'power2.out',
-      }, 0.03)
-      tl.from(q('.speak__question .speak__soft'), {
-        opacity: 1, duration: 0.14, stagger: 0.012,
-      }, 0.02)
-
-      tl.fromTo(q('.speak__strike'), { scaleX: 0 }, { scaleX: 1, duration: 0.14 }, 0.06)
-
-      tl.fromTo(q('.speak__underline'), { scaleX: 0 }, { scaleX: 1, duration: 0.18 }, 0.24)
-
-      tl.fromTo(
-        q('.speak__admission'),
-        { opacity: 0, y: 18 },
-        { opacity: 1, y: 0, duration: 0.18 },
-        0.38,
-      )
-
-      // Read layout offsets only on initialization and refresh. Both positions
-      // share .speak__inner as origin, independent of the sticky stage.
       const source = q('.speak__pole--speak')[0] as HTMLElement
       const answer = q('.speak__answer')[0] as HTMLElement
       const word = ref.current!.querySelector<HTMLElement>('.speak__pivot')
-      tl.set(answer, { opacity: 1 }, word ? 0 : .69)
+      const ink = q('.speak__question .speak__ink')
+      const intro = q('.speak__source, .speak__admission')
+      // Explicit start states also apply when seeking back through the seam.
+      gsap.set(q('.speak__word, .speak__qmark, .speak__ink, .speak__inner'), { opacity: 0 })
+      gsap.set(q('.speak__rest, .speak__pivot, .speak__travel'), { opacity: 0 })
+      gsap.set(answer, { opacity: word ? 1 : 0 })
+      tl.to(q('.speak__inner'), { opacity: 1, duration: .045 }, 0)
+      tl.fromTo(q('.speak__word, .speak__qmark'), { opacity: 0, yPercent: 46 },
+        { opacity: 1, yPercent: 0, duration: .10, stagger: { amount: .07 }, ease: 'power2.out' }, .024)
+      tl.fromTo(ink, { opacity: 0 }, { opacity: 1, duration: .09, stagger: { amount: .07 } }, .038)
+      tl.fromTo(q('.speak__question .speak__soft'), { opacity: 1 },
+        { opacity: 0, duration: .10, stagger: { amount: .07 } }, .034)
+      tl.fromTo(q('.speak__source'), { opacity: 0, y: 8 }, { opacity: .84, y: 0, duration: .065 }, .19)
+      tl.fromTo(q('.speak__strike'), { scaleX: 0 }, { scaleX: 1, duration: .074 }, .235)
+      tl.fromTo(q('.speak__underline'), { scaleX: 0 }, { scaleX: 1, duration: .085 }, .305)
+      tl.fromTo(q('.speak__admission'), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .075 }, .375)
+
       if (word) {
-        const centerScale = () => Math.min(1.6, answer.clientWidth * .86 / word.offsetWidth)
+        // Measure untransformed layout, not a word already in flight. A single
+        // span carries the gold ink all the way into the translated answer.
+        const scale = () => Math.min(1.65, answer.clientWidth * .86 / word.offsetWidth)
         const startY = () => source.offsetTop - answer.offsetTop - word.offsetTop
           + (source.offsetHeight - word.offsetHeight) / 2
         tl.fromTo(word, {
@@ -120,24 +86,25 @@ export default function SpeakOrDie() {
           scale: () => source.offsetWidth / word.offsetWidth,
           transformOrigin: 'left center',
         }, {
-          x: () => (answer.clientWidth - word.offsetWidth * centerScale()) / 2 - word.offsetLeft,
-          y: () => startY() * .5,
-          scale: centerScale,
-          duration: .095,
-          ease: 'power2.inOut',
-        }, .52)
-        tl.to(word, { x: 0, y: 0, scale: 1, duration: .095, ease: 'power2.inOut' }, .635)
-        tl.fromTo(word, { opacity: 0 }, { opacity: 1, duration: .045 }, .51)
+          x: () => (answer.clientWidth - word.offsetWidth * scale()) / 2 - word.offsetLeft,
+          y: () => answer.parentElement!.clientHeight / 2 - answer.offsetTop - word.offsetTop - word.offsetHeight / 2,
+          scale, duration: .125, ease: 'power2.inOut',
+        }, .515)
+        tl.to(word, { opacity: 1, duration: .035 }, .486)
+        tl.to(q('.speak__question'), { opacity: .18, y: -12, duration: .08 }, .49)
+        tl.to(intro, { opacity: 0, y: -10, duration: .048 }, .49)
+        tl.fromTo(q('.speak__travel'), { scaleX: 0, opacity: 0 },
+          { scaleX: 1, opacity: .86, duration: .085, ease: 'power2.out' }, .56)
+        tl.to(word, { x: 0, y: 0, scale: 1, duration: .112, ease: 'power2.inOut' }, .664)
+        tl.to(q('.speak__travel'), { scaleX: 0, opacity: 0, transformOrigin: 'right center', duration: .065 }, .752)
+        tl.to(q('.speak__rest'), { opacity: 1, duration: .057, stagger: { amount: .012 } }, .782)
+        tl.to(q('.speak__question'), { opacity: .72, y: 0, duration: .058 }, .847)
+        tl.to(q('.speak__source'), { opacity: .84, y: 0, duration: .05 }, .876)
+        tl.to(q('.speak__admission'), { opacity: 1, y: 0, duration: .05 }, .90)
+      } else {
+        tl.to(answer, { opacity: 1, duration: .11 }, .67)
       }
-      // Briefly clear the path before the word crosses the attribution.
-      tl.to(q('.speak__question'), { opacity: 0, duration: .055 }, .51)
-      tl.to(q('.speak__source, .speak__admission'), { opacity: 0, duration: .04 }, .54)
-      tl.to(q('.speak__question'), { opacity: .72, duration: .11 }, .67)
-      tl.to(q('.speak__source'), { opacity: .84, duration: .08 }, .72)
-      tl.to(q('.speak__admission'), { opacity: 1, duration: .08 }, .72)
-      if (word) tl.from(q('.speak__rest'), { opacity: 0, duration: .10 }, .69)
-
-      tl.fromTo(q('.speak__reflect'), { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.18 }, 0.76)
+      tl.fromTo(q('.speak__reflect'), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .06 }, .94)
 
       tl.fromTo(
         q('.speak__rim'),
@@ -151,13 +118,13 @@ export default function SpeakOrDie() {
       // v19: ambient yalnız scale float — opacity giriş effektinə qarışmır
       ambient(q('.speak__qmark'), { scale: 1.14 }, 4.5)
     },
-    { scope: ref, dependencies: [copy] },
+    ref,
   )
 
   return (
     <section className="section section--speak" data-world="speak" id="speak" ref={ref}>
       <div className="speak__stage">
-        <canvas ref={canvasRef} className="speak__video" aria-hidden="true" />
+        <div ref={host} style={{ display: 'contents' }} />
         <div className="speak__scrim" aria-hidden="true" />
         <div className="speak__rim" aria-hidden="true" />
 
@@ -194,7 +161,7 @@ export default function SpeakOrDie() {
             {after === undefined ? copy.speakAnswer : (
               <>
                 {before && <span className="speak__rest">{before}</span>}
-                <span className="speak__pivot">{pivot}</span>
+                <span className="speak__pivot">{pivot}<span className="speak__travel" aria-hidden="true" /></span>
                 <span className="speak__rest">{after}</span>
               </>
             )}

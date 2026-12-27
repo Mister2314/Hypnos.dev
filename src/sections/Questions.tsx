@@ -1,6 +1,6 @@
 
 
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { fmt, useCopy } from '../lib/i18n'
 import { eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 
@@ -18,7 +18,7 @@ function shortest(from: number, to: number): number {
 /** v30: fırlanma bucağından ÖN PLANDAKI kartı tap — indeks heç vaxt scroll
  *  riyaziyyatından çıxarılmır, həmişə halqanın real bucağından hesablanır.
  *  Əvvəl scroll p*N düsturu seçilmiş kartla dəyişirdi: "aktiv görünür, önə gəlmir". */
-export default function Questions() {
+export default function Questions({ selection }: { selection: { question: number; ring?: { value: number; target: number } } }) {
   const copy = useCopy()
   const faq = copy.faq
   // v13: N/STEP copy.faq-dan — cavablar da tərcümə olunur (əvvəl EN FAQ sabitindən idi)
@@ -28,17 +28,22 @@ export default function Questions() {
   const ringRef = useRef<HTMLDivElement>(null)
   const pickRef = useRef<(i: number) => void>(() => {})
   const stepRef = useRef<(dir: 1 | -1) => void>(() => {})
-  const [active, setActive] = useState(0)
+  const [active, setIndex] = useState(selection.question)
+  const setActive = (index: number) => {
+    selection.question = index
+    setIndex(index)
+  }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const stage = stageRef.current
     const ring = ringRef.current
     if (!stage || !ring) return
 
     const cards = Array.from(ring.querySelectorAll<HTMLElement>('.q-card'))
-    const rot = { value: 0, target: 0 }
+    const resumed = selection.ring
+    const rot = resumed ?? { value: -active * STEP, target: -active * STEP }
     let lockedUntil = 0
-    let idx = 0
+    let idx = active
 
     const size = () => {
       const r = Math.max(185, Math.min(stage.clientWidth * 0.48, 430))
@@ -87,10 +92,11 @@ export default function Questions() {
     if (prefersReducedMotion) {
       stage.dataset.static = '1'
       pickRef.current = setActive
-      stepRef.current = dir => setActive(i => (i + dir + N) % N)
+      stepRef.current = dir => setActive((selection.question + dir + N) % N)
       return () => window.removeEventListener('resize', size)
     }
 
+    let initial = true
     let tickerAttached = false
     const onScroll = () => {
       if (!tickerAttached || performance.now() < lockedUntil) return
@@ -125,11 +131,12 @@ export default function Questions() {
         if (entry.isIntersecting && !tickerAttached) {
           gsap.ticker.add(tick)
           tickerAttached = true
-          onScroll()
+          if (!initial || !resumed) onScroll()
         } else if (!entry.isIntersecting && tickerAttached) {
           gsap.ticker.remove(tick)
           tickerAttached = false
         }
+        initial = false
       },
       { rootMargin: '25% 0px' },
     )
@@ -181,6 +188,7 @@ export default function Questions() {
     paint()
 
     return () => {
+      selection.ring = { value: rot.value, target: drag.on ? Math.round(rot.target / STEP) * STEP : rot.target }
       if (tickerAttached) gsap.ticker.remove(tick)
       visibility.disconnect()
       window.removeEventListener('scroll', onScroll)

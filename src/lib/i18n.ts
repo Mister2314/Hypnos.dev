@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useSyncExternalStore } from 'react'
-import { ScrollTrigger } from './scroll'
+import { rememberReading } from './reading'
 import type { MailIssue } from './email'
 
 export type Lang = 'en' | 'az' | 'tr'
@@ -36,6 +36,7 @@ export function getLang(): Lang {
 
 export function setLang(l: Lang): void {
   if (l === lang) return
+  rememberReading()
   lang = l
   try {
     localStorage.setItem(KEY, l)
@@ -44,9 +45,6 @@ export function setLang(l: Lang): void {
   }
   document.documentElement.lang = l
   listeners.forEach((fn) => fn())
-  // v14: key={lang} remount VAR — bölmə hündürlükləri dəyişir, ona görə
-  // ölçülər yenilənməlidir (Backdrop 'refresh' event-inə qoşuludur).
-  requestAnimationFrame(() => ScrollTrigger.refresh())
 }
 
 function subscribe(fn: () => void): () => void {
@@ -73,7 +71,6 @@ export type ProjectCopy = {
   title: string
   kind: string
   stack: string
-  blurb: string
 }
 
 export type FaqItem = { q: string; a: string }
@@ -108,6 +105,9 @@ export type Copy = {
   speakAnswer: string
   speakReflection: string
   workLine: string
+  prevProject: string
+  nextProject: string
+  workStatus: string
   projects: ProjectCopy[]
   questionsHead: string
   faq: FaqItem[]
@@ -164,7 +164,7 @@ export function fmt(t: string, v: Record<string, string | number>): string {
 const EN: Copy = {
   navHello: 'Say hello',
   heroTitle: ['Hi,', "I'm", 'Khayal.'],
-  heroSub: 'Want to get to know me? Let’s start with the films I love. Then I’ll show you what I’ve built.',
+  heroSub: 'Want to get to know me? Let’s start with the films I love.',
   heroCue: 'Scroll down',
   heroWork: 'See my work',
   projectCode: 'View on GitHub',
@@ -193,19 +193,20 @@ const EN: Copy = {
   speakAdmission: "I don't believe there will be anyone who could ask a question like that.",
   speakAnswer: 'Better to speak.',
   speakReflection: 'I kept quiet for years. This page is what I couldn’t say back then.',
-  workLine: "You can look through the code for the first one. I’m still building the second.",
+  workLine: 'Coming soon.',
+  prevProject: 'Previous project',
+  nextProject: 'Next project',
+  workStatus: 'In progress',
   projects: [
     {
       title: 'Portfolio',
       kind: 'Web',
       stack: 'React · TypeScript',
-      blurb: 'My second portfolio — mostly a design playground while I tested layouts. A template of sorts.',
     },
     {
       title: 'Lunora',
       kind: 'Mobile app',
       stack: 'React Native · TypeScript · Supabase',
-      blurb: 'Coming soon.',
     },
   ],
   questionsHead: 'Things people ask me',
@@ -290,7 +291,7 @@ const EN: Copy = {
 const AZ: Copy = {
   navHello: 'Salam de',
   heroTitle: ['Salam,', 'mən', 'Xəyalam.'],
-  heroSub: 'Məni tanımaq istəyirsənsə, gəl sevdiyim filmlərdən başlayaq. Sonra sənə nə düzəltdiyimi göstərərəm.',
+  heroSub: 'Məni tanımaq istəyirsənsə, gəl sevdiyim filmlərdən başlayaq.',
   heroCue: 'sonadək sürüşdür',
   heroWork: 'İşlərimə bax',
   projectCode: 'GitHub-da bax',
@@ -319,19 +320,20 @@ const AZ: Copy = {
   speakAdmission: 'Belə bir sualı soruşa biləcək birinin olacağına inanmıram.',
   speakAnswer: 'Danışmaq daha yaxşıdır.',
   speakReflection: 'Mən illərlə susmağı seçmişdim. Bu səhifə o vaxt deyə bilmədiklərimdi.',
-  workLine: 'Birinin koduna baxa bilərsən. O birini hələ düzəldirəm.',
+  workLine: 'Tezliklə.',
+  prevProject: 'Əvvəlki layihə',
+  nextProject: 'Növbəti layihə',
+  workStatus: 'Hazırlanır',
   projects: [
     {
       title: 'Portfolio',
       kind: 'Veb',
       stack: 'React · TypeScript',
-      blurb: 'İkinci portfoliom — əsasən dizayn ideyalarını sınadığım yer. Bir növ şablon.',
     },
     {
       title: 'Lunora',
       kind: 'Mobil tətbiq',
       stack: 'React Native · TypeScript · Supabase',
-      blurb: 'Tezliklə.',
     },
   ],
   questionsHead: 'Məndən soruşulanlar',
@@ -416,7 +418,7 @@ const AZ: Copy = {
 const TR: Copy = {
   navHello: 'Merhaba de',
   heroTitle: ['Merhaba,', 'ben', 'Khayal.'],
-  heroSub: 'Beni tanımak istersen sevdiğim filmlerden başlayalım. Sonra sana neler yaptığımı gösteririm.',
+  heroSub: 'Beni tanımak istersen sevdiğim filmlerden başlayalım.',
   heroCue: 'sonuna kadar kaydır',
   heroWork: 'İşlerime bak',
   projectCode: 'GitHub’da gör',
@@ -445,19 +447,20 @@ const TR: Copy = {
   speakAdmission: 'Böyle bir soruyu sorabilecek birinin olacağına inanmıyorum.',
   speakAnswer: 'Konuşmak daha iyi.',
   speakReflection: 'Yıllarca susmayı seçtim. Bu sayfa o zaman söyleyemediklerim.',
-  workLine: 'İlkinin koduna bakabilirsin. Diğeri üzerinde hâlâ çalışıyorum.',
+  workLine: 'Yakında.',
+  prevProject: 'Önceki proje',
+  nextProject: 'Sonraki proje',
+  workStatus: 'Hazırlanıyor',
   projects: [
     {
       title: 'Portfolio',
       kind: 'Web',
       stack: 'React · TypeScript',
-      blurb: 'İkinci portfolyom — ağırlıklı olarak tasarım fikirlerini denediğim yer. Bir nevi şablon.',
     },
     {
       title: 'Lunora',
       kind: 'Mobil uygulama',
       stack: 'React Native · TypeScript · Supabase',
-      blurb: 'Yakında.',
     },
   ],
   questionsHead: 'Bana sorulanlar',

@@ -1,26 +1,30 @@
-
-
-import { useEffect, useRef } from 'react'
+import { useScene } from '../lib/reading'
+import { useLayoutEffect, useRef } from 'react'
 import Orchard from '../components/Orchard'
 import Line from '../components/Line'
-import { eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
+import { eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
 import { markAssetReady } from '../lib/loader'
+
+let orchard: HTMLCanvasElement | undefined
+let previousBlur = 0
 
 export default function Summer() {
   const ref = useRef<HTMLElement>(null)
   const copy = useCopy()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let mounted = true
     const images = ref.current!.querySelectorAll<HTMLImageElement>('img')
     const ready = async (img: HTMLImageElement) => {
       try { await img.decode() } catch { /* Fall back to the painted background. */ }
     }
     const photo = images[0]
-    const cache = ref.current!.querySelector('canvas')!
+    const cache = orchard ??= document.createElement('canvas')
+    cache.hidden = !previousBlur
+    photo.parentElement!.append(cache)
+    if (previousBlur) photo.style.visibility = 'hidden'
     let resizeTimer = 0
-    let previousBlur = 0
     // Rasterize once at source resolution. Keep the CSS version for browsers
     // without canvas filters, and while a new orientation is settling.
     const prepare = () => {
@@ -58,12 +62,13 @@ export default function Summer() {
 
     return () => {
       mounted = false
+      cache.remove()
       clearTimeout(resizeTimer)
       window.removeEventListener('resize', resize)
     }
   }, [])
 
-  useGSAP(
+  useScene(
     () => {
       const q = gsap.utils.selector(ref)
 
@@ -72,20 +77,12 @@ export default function Summer() {
         return
       }
 
-      gsap.from(q('.section__line .rv'), {
-        yPercent: 24,
-        autoAlpha: 0,
-        stagger: 0.075,
-        duration: 0.72,
-        ease: 'power2.out',
-        scrollTrigger: { trigger: ref.current, start: 'top 72%' },
-      })
-
       const story = gsap.timeline({
         scrollTrigger: {
           trigger: ref.current,
           start: 'top top',
           end: 'bottom bottom',
+          id: 'summer',
           scrub: 1.15,
         },
       })
@@ -97,9 +94,13 @@ export default function Summer() {
           trigger: ref.current,
           start: 'top 55%',
           end: 'bottom bottom',
+          id: 'hands',
           scrub: 0.7,
         },
       })
+      hands.from(q('.section__line .rv'), {
+        yPercent: 24, autoAlpha: 0, stagger: { amount: .068 }, duration: .095, ease: 'power2.out',
+      }, .1)
       for (const side of [-1, 1]) {
         const hand = q(side < 0 ? '.summer__reach' : '.summer__open')
         hands.fromTo(hand, { x: side * 28 + 'vw', y: side * 38 + 'vh' },
@@ -135,7 +136,7 @@ export default function Summer() {
       }, 0.58)
       story.to(q('.summer__wash'), { opacity: 0.96, duration: 0.25, ease: 'none' }, 0.68)
     },
-    { scope: ref, dependencies: [copy] },
+    ref,
   )
 
   return (
@@ -143,7 +144,6 @@ export default function Summer() {
       <div className="summer__stage">
         <div className="summer__image" aria-hidden="true">
           <img src="/images/summer-orchard.webp" alt="" decoding="async" fetchPriority="high" />
-          <canvas hidden />
         </div>
         <div className="summer__wash" aria-hidden="true" />
         <div className="summer__light" aria-hidden="true" />

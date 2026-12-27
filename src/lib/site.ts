@@ -34,6 +34,7 @@ export function links(): Social[] {
 export const PROJECTS = [
   {
     title: 'Portfolio',
+    published: false,
     year: '2026',
     kind: 'Web',
     stack: 'React · TypeScript',
@@ -41,6 +42,7 @@ export const PROJECTS = [
   },
   {
     title: 'Lunora',
+    published: false,
     year: '2026',
     kind: 'Mobile app',
     stack: 'React Native · TypeScript · Supabase',

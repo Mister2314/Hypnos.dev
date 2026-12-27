@@ -226,6 +226,37 @@ check('müddət — üç tier var', !!(probe.tSnap && probe.tBase && probe.tSett
 
 check('ambient — boş vəziyyətdə animasiya var', probe.animated > 0, `${probe.animated} animasiya`)
 
+const seekSpeak = async fraction => {
+  await evalJs("(e=>scrollTo(0,scrollY+e.getBoundingClientRect().top+(e.offsetHeight-innerHeight)*" + fraction + "))(document.querySelector('#speak'))")
+  await sleep(800)
+}
+await evalJs(`(async () => {
+  scrollTo(0, innerHeight * .38)
+  document.querySelectorAll('.lang-switch__btn')[1].click()
+  await new Promise(requestAnimationFrame)
+  document.querySelectorAll('.lang-switch__btn')[0].click()
+})()`)
+await sleep(600)
+check('Giriş animasiyasında iki dil dəyişikliyi', await evalJs("document.querySelectorAll('main [data-world]').length === 10") && !pageErrors.length)
+await seekSpeak(-.08)
+check('03 girişdən əvvəl mətn gizlidir', await evalJs("getComputedStyle(document.querySelector('.speak__inner')).opacity === '0'"))
+await seekSpeak(.65)
+await evalJs("(async()=>{for(const d of [1,1,-1,-1]) {scrollTo(0,scrollY+d); await new Promise(requestAnimationFrame)}})()")
+await sleep(500)
+const isolated = () => evalJs(`(() => {
+  const pivot = document.querySelector('.speak__pivot')
+  const box = pivot.getBoundingClientRect()
+  return Math.abs(box.left + box.width / 2 - innerWidth / 2) < 4 &&
+    getComputedStyle(pivot).opacity === '1' &&
+    [...document.querySelectorAll('.speak__rest,.speak__reflect,.speak__admission')].every(e => getComputedStyle(e).opacity === '0')
+})()`)
+check('03 mərkəzdə yalnız əsas söz, cavab gözləyir', await isolated())
+await evalJs("window.filmBefore = document.querySelector('.speak__video'); document.querySelectorAll('.lang-switch__btn')[1].click()")
+await sleep(600)
+check('03 dil dəyişəndə kadr və söz yerindədir', await isolated() && await evalJs("window.filmBefore === document.querySelector('.speak__video')"))
+await evalJs("document.querySelectorAll('.lang-switch__btn')[0].click()")
+await seekSpeak(.96)
+check('03 cavab sonradan tamamlanır', await evalJs("[...document.querySelectorAll('.speak__rest')].every(e => getComputedStyle(e).opacity === '1')"))
 // ── 2b. v6 — qatar ardıcıllığı speak fəslində çəkilirmi? ───────────────────
 await evalJs(`document.querySelector('#speak').scrollIntoView({behavior:'instant'}); window.scrollBy(0, window.innerHeight * 1.6); true`)
 await sleep(2800) // manifest + ilk kadr-lar + scrub
@@ -402,7 +433,7 @@ const v26 = await evalJs(`(() => ({
   questions: document.querySelectorAll('.q-card').length,
   sound: document.querySelector('.sound-btn')?.getAttribute('aria-pressed') ?? null,
 }))()`)
-check('Portfolio linki və Lunora, Now yoxdur', !v26.now && v26.projects.join('|') === 'Portfolio|Lunora' && v26.portfolio?.includes('Portfolio-2'), JSON.stringify(v26))
+check('06 iki layihəni saxlayır, dərc olunmamış keçid və Now yoxdur', !v26.now && v26.projects.join('|') === 'Portfolio|Lunora' && !v26.portfolio, JSON.stringify(v26))
 check('08 və 09 eyni beş keçidi göstərir', v26.socials.some(url => url.includes('threads.com')) &&
   new Set(v26.socials).size === 5 && v26.socials.length === 5 && v26.signature.join() === v26.socials.join())
 check('Beş sual qalıb', v26.questions === 5)
@@ -536,7 +567,12 @@ check('Girişdən işlərə keçid', await evalJs("Math.abs(document.querySelect
 check('Geri keçiddən sonra aktiv fəsil 06', await evalJs("document.querySelector('.chapter-nav__index').textContent.trim() === '06'"))
 check('02 fotonun yumşaq fonu hazırdır', await evalJs("document.querySelector('.summer__image canvas:not([hidden])')?.width === document.querySelector('.summer__image img').naturalWidth"))
 check('07 kartların tərs üzü gizlidir və seçim sahəsi böyüdülüb', await evalJs("getComputedStyle(document.querySelector('.q-card')).backfaceVisibility === 'hidden' && document.querySelector('.questions__dot').offsetHeight >= 44"))
-check('Layihə üzlükləri və kod linki', await evalJs("document.querySelectorAll('.work__art').length === 2 && document.querySelector('.work__title a').ariaLabel.includes('GitHub')"))
+check('06 şəkilsiz və keçidsiz, tezliklə', await evalJs("!document.querySelector('#work img,#work a,.work__art') && document.querySelectorAll('.work__status').length === 2 && document.querySelector('.work__header h2').textContent === 'Yakında.'"))
+await evalJs("document.querySelector('.work__controls button:last-child').click()")
+await sleep(850)
+await evalJs("document.querySelectorAll('.lang-switch__btn')[1].click()")
+await sleep(650)
+check('06 dil dəyişəndə ikinci kart mərkəzdə qalır', await evalJs("Math.abs(document.querySelector('.work__item:last-child').getBoundingClientRect().left + document.querySelector('.work__item:last-child').offsetWidth/2 - innerWidth/2)<2 && document.querySelector('.work__position input').value === '2'"))
 await evalJs("document.querySelector('.hero__cue').click()")
 await sleep(2400)
 check('Girişdən ilk filmə keçid', await evalJs("Math.abs(document.querySelector('#leap').getBoundingClientRect().top) < 3"))
@@ -550,6 +586,7 @@ await evalJs("document.querySelector('.signature__replay').click()")
 await sleep(160)
 check('09 imza çəkilir və təkrar işləyir', signed && await evalJs("parseFloat(document.querySelector('.signature__ink path:last-child').style.strokeDashoffset) > 0"))
 
+check('Sonda brauzer xətası yoxdur', !pageErrors.length && await evalJs("!(window.__v15errs || []).length"), JSON.stringify(pageErrors))
 // ── Nəticə ──────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('')
