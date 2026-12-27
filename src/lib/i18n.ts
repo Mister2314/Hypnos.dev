@@ -147,6 +147,7 @@ export type A11y = {
   goToQuestion: string
   /** `{name}` */
   signed: string
+  replaySignature: string
   handsReach: string
   handsOpen: string
   soundOff: string
@@ -264,6 +265,7 @@ const EN: Copy = {
     questionOf: 'Question {i} of {total}: {q}',
     goToQuestion: 'Go to question {i}',
     signed: 'Signed, {name}',
+    replaySignature: 'Replay the signature',
     handsReach: 'A marble hand points down from the upper left.',
     handsOpen: 'A marble hand points up from the lower right.',
     soundOff: 'Turn the sound off',
@@ -389,6 +391,7 @@ const AZ: Copy = {
     questionOf: '{total} sualdan {i}-si: {q}',
     goToQuestion: '{i}-ci suala keç',
     signed: 'İmza: {name}',
+    replaySignature: 'İmzanı yenidən çək',
     handsReach: 'Sol yuxarıdan yazıya uzanan mərmər əl.',
     handsOpen: 'Sağ aşağıdan yazıya uzanan mərmər əl.',
     soundOff: 'Səsi söndür',
@@ -514,6 +517,7 @@ const TR: Copy = {
     questionOf: '{total} sorudan {i}.: {q}',
     goToQuestion: '{i}. soruya git',
     signed: 'İmza: {name}',
+    replaySignature: 'İmzayı yeniden çiz',
     handsReach: 'Sol üstten yazıya uzanan mermer el.',
     handsOpen: 'Sağ alttan yazıya uzanan mermer el.',
     soundOff: 'Sesi kapat',

@@ -20,6 +20,8 @@ export default function SpeakOrDie() {
   const ref = useRef<HTMLElement>(null)
   const copy = useCopy()
   const sq = copy.speakQ
+  const pivot = sq.words[sq.speak]
+  const [before, after] = copy.speakAnswer.split(pivot)
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(
@@ -51,7 +53,7 @@ export default function SpeakOrDie() {
 
       // v19: "?" də söz qrupunun giriş effektinə daxildir (əvvəl effektsiz
       // dayanırdı — ambient onun opacity-sini üstələyirdi)
-      gsap.from(q('.speak__source'), {
+      gsap.from(q('.speak__source span'), {
         opacity: 0,
         y: 10,
         duration: 0.7,
@@ -66,6 +68,7 @@ export default function SpeakOrDie() {
           start: 'top top',
           end: 'bottom bottom',
           scrub: 0.6,
+          invalidateOnRefresh: true,
         },
       })
 
@@ -101,15 +104,38 @@ export default function SpeakOrDie() {
         0.38,
       )
 
-      tl.fromTo(
-        q('.speak__answer'),
-        { opacity: 0, y: 30 },
-        { opacity: 1, y: 0, duration: 0.22 },
-        0.54,
-      )
-
-      tl.from(q('.speak__answer .speak__ink'), { opacity: 0, duration: 0.16 }, 0.60)
-      tl.from(q('.speak__answer .speak__soft'), { opacity: 1, duration: 0.17 }, 0.59)
+      // Read layout offsets only on initialization and refresh. Both positions
+      // share .speak__inner as origin, independent of the sticky stage.
+      const source = q('.speak__pole--speak')[0] as HTMLElement
+      const answer = q('.speak__answer')[0] as HTMLElement
+      const word = ref.current!.querySelector<HTMLElement>('.speak__pivot')
+      tl.set(answer, { opacity: 1 }, word ? 0 : .69)
+      if (word) {
+        const centerScale = () => Math.min(1.6, answer.clientWidth * .86 / word.offsetWidth)
+        const startY = () => source.offsetTop - answer.offsetTop - word.offsetTop
+          + (source.offsetHeight - word.offsetHeight) / 2
+        tl.fromTo(word, {
+          x: () => source.offsetLeft - answer.offsetLeft - word.offsetLeft,
+          y: startY,
+          scale: () => source.offsetWidth / word.offsetWidth,
+          transformOrigin: 'left center',
+        }, {
+          x: () => (answer.clientWidth - word.offsetWidth * centerScale()) / 2 - word.offsetLeft,
+          y: () => startY() * .5,
+          scale: centerScale,
+          duration: .095,
+          ease: 'power2.inOut',
+        }, .52)
+        tl.to(word, { x: 0, y: 0, scale: 1, duration: .095, ease: 'power2.inOut' }, .635)
+        tl.fromTo(word, { opacity: 0 }, { opacity: 1, duration: .045 }, .51)
+      }
+      // Briefly clear the path before the word crosses the attribution.
+      tl.to(q('.speak__question'), { opacity: 0, duration: .055 }, .51)
+      tl.to(q('.speak__source, .speak__admission'), { opacity: 0, duration: .04 }, .54)
+      tl.to(q('.speak__question'), { opacity: .72, duration: .11 }, .67)
+      tl.to(q('.speak__source'), { opacity: .84, duration: .08 }, .72)
+      tl.to(q('.speak__admission'), { opacity: 1, duration: .08 }, .72)
+      if (word) tl.from(q('.speak__rest'), { opacity: 0, duration: .10 }, .69)
 
       tl.fromTo(q('.speak__reflect'), { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.18 }, 0.76)
 
@@ -160,11 +186,19 @@ export default function SpeakOrDie() {
             ))}
           </h2>
 
-          <p className="speak__source">— {SPEAK.source}</p>
+          <p className="speak__source"><span>— {SPEAK.source}</span></p>
 
           <p className="speak__admission">{copy.speakAdmission}</p>
 
-          <p className="speak__answer"><FocusText text={copy.speakAnswer} /></p>
+          <p className="speak__answer">
+            {after === undefined ? copy.speakAnswer : (
+              <>
+                {before && <span className="speak__rest">{before}</span>}
+                <span className="speak__pivot">{pivot}</span>
+                <span className="speak__rest">{after}</span>
+              </>
+            )}
+          </p>
           <p className="speak__reflect">{copy.speakReflection}</p>
         </div>
       </div>

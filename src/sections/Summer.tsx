@@ -1,6 +1,7 @@
 
 
 import { useEffect, useRef } from 'react'
+import Orchard from '../components/Orchard'
 import Line from '../components/Line'
 import { eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
@@ -117,6 +118,15 @@ export default function Summer() {
         { xPercent: -13, yPercent: -5, opacity: 0.28, ease: 'none' },
         0,
       )
+      story.fromTo(q('.orchard__high'),
+        { xPercent: 12, yPercent: -12, rotation: 4 },
+        { xPercent: -3, yPercent: -4, rotation: -4, duration: .93, ease: 'none' }, 0)
+      story.fromTo(q('.orchard__low'),
+        { xPercent: -22, yPercent: 23, rotation: -6 },
+        { xPercent: -4, yPercent: 6, rotation: 4, duration: .93, ease: 'none' }, 0)
+      story.fromTo(q('.orchard__dust'),
+        { xPercent: 3, yPercent: 7, opacity: .4 },
+        { xPercent: -5, yPercent: -8, opacity: .94, duration: .93, ease: 'none' }, 0)
       story.from(q('.summer__caption'), {
         y: 14,
         autoAlpha: 0,
@@ -137,6 +147,7 @@ export default function Summer() {
         </div>
         <div className="summer__wash" aria-hidden="true" />
         <div className="summer__light" aria-hidden="true" />
+        <Orchard />
         <div className="summer__inner">
           <p className="section__eyebrow">{eyebrow('summer', copy.titles.summer)}</p>
           <div className="summer__phrase">

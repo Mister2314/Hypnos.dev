@@ -32,36 +32,19 @@ export default function Hero() {
       })
 
       gsap.fromTo(q('.hero__still'), { scale: 1.13 }, {
-        scale: 1,
+        scale: 1.22,
+        yPercent: 30,
         opacity: 0,
         ease: 'none',
         scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: 0.5 },
       })
 
-      gsap.to(q('.hero__inner'), {
-        yPercent: -12,
-        scale: 0.94,
-        opacity: 0,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: ref.current,
-          start: 'top top',
-          end: 'bottom top',
-          scrub: 0.5,
-        },
+      gsap.timeline({
+        scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true },
       })
-
-      gsap.to(q('.hero__sign'), {
-        xPercent: 6,
-        opacity: 0,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: ref.current,
-          start: 'top top',
-          end: 'bottom top',
-          scrub: 0.5,
-        },
-      })
+        .to(q('.hero__footer'), { autoAlpha: 0, duration: .14, ease: 'none' }, 0)
+        .to(q('.hero__inner'), { yPercent: -12, scale: .94, autoAlpha: 0, duration: .46, ease: 'none' }, 0)
+        .to({}, { duration: .54 }, .46)
 
       ambient(q('.hero__sign'), { y: -6, rotate: -0.9 }, 7)
 
@@ -93,14 +76,16 @@ export default function Hero() {
         </button>
       </div>
 
-      <p className="hero__sign" aria-label={fmt(copy.a11y.signed, { name: SITE.name })}>
-        {SITE.name}
-      </p>
+      <div className="hero__footer">
+        <p className="hero__sign" aria-label={fmt(copy.a11y.signed, { name: SITE.name })}>
+          {SITE.name}
+        </p>
 
-      <button className="hero__cue" type="button" onClick={() => scrollToId('leap')}>
-        <span className="hero__cue-line" />
-        <span className="hero__cue-text">{copy.heroCue}</span>
-      </button>
+        <button className="hero__cue" type="button" onClick={() => scrollToId('leap')}>
+          <span className="hero__cue-line" />
+          <span className="hero__cue-text">{copy.heroCue}</span>
+        </button>
+      </div>
     </section>
   )
 }

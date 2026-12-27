@@ -513,6 +513,7 @@ for (const lang of ['EN', 'AZ', 'TR']) {
     return getComputedStyle(el).textAlign === 'center' && Math.abs(box.left + box.width / 2 - innerWidth / 2) < 1
   })`)
   check('02 başlıq, mətn və film adı mərkəzdə ' + lang, centered)
+  check('03 sualdakı söz cavaba keçir ' + lang, await evalJs(`document.querySelector('.speak__pole--speak').textContent.trim() === document.querySelector('.speak__pivot')?.textContent`))
   check('320px ' + lang, header.right <= 320 && header.height < 40 && header.fits, JSON.stringify(header))
 }
 await evalJs(`document.querySelector('.chapter-nav__toggle').click()`)
@@ -539,6 +540,15 @@ check('Layihə üzlükləri və kod linki', await evalJs("document.querySelector
 await evalJs("document.querySelector('.hero__cue').click()")
 await sleep(2400)
 check('Girişdən ilk filmə keçid', await evalJs("Math.abs(document.querySelector('#leap').getBoundingClientRect().top) < 3"))
+
+check('01 kadr tam açılır', await evalJs("Math.abs(document.querySelector('.leap__stage').getBoundingClientRect().width - innerWidth) < 1"))
+check('02 budaqlar və işıq qatı', await evalJs("document.querySelectorAll('#summer .orchard > svg').length === 3"))
+await evalJs("document.querySelectorAll('.chapter-nav__link')[8].click()")
+await sleep(5200)
+const signed = await evalJs(`[...document.querySelectorAll('.signature__ink path')].every(p => parseFloat(p.style.strokeDashoffset) === 0)`)
+await evalJs("document.querySelector('.signature__replay').click()")
+await sleep(160)
+check('09 imza çəkilir və təkrar işləyir', signed && await evalJs("parseFloat(document.querySelector('.signature__ink path:last-child').style.strokeDashoffset) > 0"))
 
 // ── Nəticə ──────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)

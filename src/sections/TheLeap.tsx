@@ -32,6 +32,7 @@ export default function TheLeap() {
   useGSAP(
     () => {
       const q = gsap.utils.selector(ref)
+      const echoes = q('.leap__echo')
       const words = q('.leap__nw')
 
       if (prefersReducedMotion) {
@@ -39,15 +40,27 @@ export default function TheLeap() {
         gsap.set(words, {
           opacity: 1,
           x: 0,
-          textShadow: '0px 0px rgba(0,252,253,0), 0px 0px rgba(255,0,254,0)',
         })
         return
       }
 
+      // The incoming frame overlaps the receding orchard, then meets the
+      // viewport exactly when the existing frame sequence takes control.
+      const entry = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: { trigger: ref.current, start: 'top bottom', end: 'top top', scrub: true },
+      })
+      entry.from(q('.leap__stage'), {
+        scale: 0.66, rotation: -3.5, transformOrigin: '50% 0%', duration: 1,
+      }, 0)
+      entry.fromTo(q('.leap__stage'), { yPercent: 4 }, { yPercent: -12, duration: .52, ease: 'sine.inOut' }, 0)
+        .to(q('.leap__stage'), { yPercent: 0, duration: .48, ease: 'sine.inOut' }, .52)
+      entry.from(q('.leap__inner'), { opacity: 0, y: 35, duration: 0.34 }, 0.66)
+      entry.to(q('.leap__frame'), { opacity: 0, duration: 0.32 }, 0.68)
+
       gsap.set(words, {
         opacity: 0,
         x: () => gsap.utils.random(-14, 14),
-        textShadow: '5px 0 rgba(0,252,253,0.7), -5px 0 rgba(255,0,254,0.7)',
       })
 
       const tl = gsap.timeline({
@@ -60,6 +73,8 @@ export default function TheLeap() {
         },
       })
 
+      tl.fromTo(q('.leap__rush'), { scale: 1, opacity: .58 },
+        { scale: 1.48, opacity: 0, duration: .19 }, 0)
       tl.fromTo(q('.leap__video'), { opacity: 0.4 }, { opacity: 1, duration: 1 }, 0)
 
       tl.fromTo(q('.leap__halftone'), { opacity: 0 }, { opacity: 0.4, duration: 0.25 }, 0.05)
@@ -78,7 +93,6 @@ export default function TheLeap() {
         {
           opacity: 1,
           x: 0,
-          textShadow: '0px 0px rgba(0,252,253,0), 0px 0px rgba(255,0,254,0)',
           duration: 0.08,
           ease: 'power3.out',
           stagger: 0.012,
@@ -86,16 +100,11 @@ export default function TheLeap() {
         0.5,
       )
 
-      tl.to(
-        words,
-        { textShadow: '4px 0 rgba(0,252,253,0.7), -4px 0 rgba(255,0,254,0.7)', duration: 0.015 },
-        0.73,
-      )
-      tl.to(
-        words,
-        { textShadow: '0px 0px rgba(0,252,253,0), 0px 0px rgba(255,0,254,0)', duration: 0.02 },
-        0.745,
-      )
+      // Fade a pre-painted pair of offset inks. Avoid rasterizing a new
+      // text shadow for each word on each frame of the jump.
+      tl.to(echoes, { opacity: 0, duration: .08, ease: 'power3.out', stagger: .012 }, .5)
+      tl.to(echoes, { opacity: .8, duration: .015 }, .73)
+      tl.to(echoes, { opacity: 0, duration: .02 }, .745)
 
       const riseTargets = [canvasRef.current, q('.leap__inner')[0]].filter(Boolean)
       tl.to(riseTargets, { yPercent: -3.5, duration: 0.16, ease: 'power2.inOut' }, 0.8)
@@ -112,6 +121,15 @@ export default function TheLeap() {
         <div className="leap__halftone" aria-hidden="true" />
         <div className="leap__scrim" aria-hidden="true" />
 
+        {!prefersReducedMotion && (
+          <>
+            <div className="leap__frame" aria-hidden="true" />
+            <svg className="leap__rush" viewBox="0 0 1000 620" preserveAspectRatio="none" aria-hidden="true">
+              <path fill="currentColor" d="M0 18 258 160 0 24 M50 0 225 117 58 0 M0 78 148 142 0 80 M0 549 178 465 0 556 M0 580 260 441 0 590 M127 620 268 510 132 620 M990 0 784 138 1000 1 M1000 29 688 212 1000 35 M1000 86 868 149 1000 88 M1000 554 722 410 1000 563 M1000 595 838 487 1000 603 M902 620 743 498 909 620" />
+              <path fill="#ff5279" d="M0 46 258 175 0 50 M1000 52 746 188 1000 55 M91 620 300 480 99 620 M1000 576 780 452 1000 581" />
+            </svg>
+          </>
+        )}
         <div className="leap__inner">
           <p className="section__eyebrow">{eyebrow('leap', copy.titles.leap)}</p>
 
@@ -123,6 +141,7 @@ export default function TheLeap() {
             {nahWords.map((w, i) => (
               <Fragment key={i}>
                 <span className="leap__nw" aria-hidden="true">
+                  {!prefersReducedMotion && <span className="leap__echo" data-copy={w} />}
                   {w}
                 </span>
                 {i < nahWords.length - 1 ? ' ' : ''}

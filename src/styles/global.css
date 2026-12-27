@@ -1826,7 +1826,7 @@ html.has-cursor * {
 }
 
 .signature__mark {
-  margin: 3.2rem 0 0;
+  margin: 1rem 0 0;
   font-family: var(--font-hand);
   font-size: clamp(1.6rem, 3vw, 2.4rem);
   line-height: 1;
@@ -1976,7 +1976,6 @@ html.has-cursor * {
   color: transparent;
   text-shadow: 0 0 14px var(--text);
 }
-.speak__answer .speak__soft::before,
 .speak__qmark .speak__soft::before {
   text-shadow: 0 0 14px var(--accent);
 }
@@ -2170,26 +2169,42 @@ html.has-cursor * {
   margin: clamp(2.2rem, 6vh, 3.8rem) 0 clamp(1.4rem, 3.6vh, 2.4rem);
 }
 
+.section--signature {
+  isolation: isolate;
+  background: linear-gradient(transparent, #060705 92%);
+}
 .signature__title-mask {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
   width: min(100%, 1080px);
+  justify-content: flex-start;
+  gap: min(2vw, 1rem);
 }
-
-.signature__title {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  font-size: clamp(3.2rem, 14vw, 11rem);
-  line-height: 0.94;
-  letter-spacing: -0.02em;
-  margin: 0;
-  will-change: transform;
+.signature__ink {
+  width: min(84%, 35rem, 71vh);
+  height: auto;
+  fill: none;
+  stroke: #f5d4a2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.25;
+  transform: rotate(-3deg);
 }
-
-@media (max-width: 900px) {
-  .signature__title {
-    font-size: clamp(3rem, 16vw, 7rem);
-  }
+.signature__replay {
+  border: 1px solid #f5d4a244;
+  background: transparent;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #f5d4a2;
+  opacity: 0;
+  cursor: pointer;
 }
+.signature__replay svg { width: 20px; transition: transform .65s var(--ease-out); }
+.signature__replay:is(:hover,:focus-visible) svg { transform: rotate(-50deg); }
 
 @media (max-width: 720px) {
   .glass__side {
@@ -2198,9 +2213,7 @@ html.has-cursor * {
     margin-top: 0.8rem;
   }
 
-  .signature__title {
-    font-size: clamp(2.8rem, 19vw, 5.5rem);
-  }
+
 }
 
 .section--leap {
@@ -2232,6 +2245,7 @@ html.has-cursor * {
 }
 
 .leap__halftone {
+  will-change: opacity;
   position: absolute;
   inset: -2%;
   background-image: radial-gradient(circle, rgba(251, 251, 252, 0.4) 1px, transparent 1.4px);
@@ -2291,7 +2305,16 @@ html.has-cursor * {
   text-wrap: balance;
 }
 
+.leap__echo {
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  text-shadow: 5px 0 rgba(0,252,253,.7), -5px 0 rgba(255,0,254,.7);
+  pointer-events: none;
+}
+.leap__echo::before { content: attr(data-copy); }
 .leap__nw {
+  position: relative;
   display: inline-block;
   will-change: transform;
 }
@@ -2851,4 +2874,81 @@ html.has-cursor * {
   .ring-stage:not([data-static]) .q-card { padding: 1rem; }
   .questions__answer { margin-top: 1.3rem; }
   .questions__head { margin-bottom: 1.2rem; }
+}
+
+/* 01 · The first frame opens over the orchard. */
+.section--leap { isolation: isolate; }
+.leap__stage { background: #090f23; }
+.leap__frame, .leap__rush {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.leap__frame { border: clamp(4px, .7vw, 12px) solid #fffce1; z-index: 2; }
+.leap__rush { color: #7bf6ff; opacity: .58; }
+
+/* 02 · The two open corners leave the diagonal reach untouched. */
+.orchard { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.orchard svg { position: absolute; }
+@media (prefers-reduced-motion: no-preference) {
+  .orchard svg { will-change: transform; }
+}
+.orchard__high {
+  right: -3%; top: -3%;
+  width: min(39vw, 66vh);
+  transform-origin: 96% 6%;
+}
+.orchard__low {
+  left: -3%; bottom: -4%;
+  width: min(31vw, 50vh);
+  transform-origin: 2% 98%;
+}
+.orchard__dust { inset: -10%; width: 120%; height: 120%; }
+@media (max-aspect-ratio: 4/5) {
+  .orchard__high { width: 78vw; top: -2%; }
+  .orchard__low { width: 58vw; bottom: -2%; }
+}
+
+/* 03 · The same word occupies both lines, even when translations reorder it. */
+.speak__pivot { display: inline-block; position: relative; z-index: 1; }
+.speak__rest { position: relative; }
+.speak__answer { text-wrap: balance; }
+@media (max-height: 710px) {
+  .speak__question { font-size: clamp(1.65rem, 6vh, 3.4rem); margin-bottom: .7rem; }
+  .speak__source, .speak__admission { margin-bottom: 1rem; }
+  .speak__answer { font-size: clamp(2rem, 6vh, 3.8rem); }
+  .speak__reflect { margin-top: .9rem; }
+}
+
+.speak__source span { display: inline-block; }
+@media (min-width: 960px) {
+  .section--signature {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto);
+    align-content: center;
+    column-gap: 5vw;
+  }
+  .section--signature > * { grid-column: 1; }
+  .section--signature .signature__rule {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    width: 100%;
+    margin-bottom: 0;
+  }
+  .section--signature .signature__title-mask {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    align-self: center;
+    justify-content: center;
+  }
+  .section--signature .signature__mark {
+    grid-column: 2;
+    grid-row: 4;
+    justify-self: center;
+    margin: 0;
+  }
+  .signature__ink { width: min(82%, 42rem); }
 }
