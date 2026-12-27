@@ -35,18 +35,26 @@ export const WORLDS: World[] = [
   { id: 'signature', n: '09', title: 'Signature', bg: '#0e100f', text: '#fffce1', accent: '#b08d57' },
 ]
 
-type ColorKey = 'bg' | 'text' | 'accent'
+const palettes = new Map<string, (t: number) => string>()
+function background(a: World, b: World, t: number) {
+  if (a === b) return a.bg
+  const key = a.bg + b.bg
+  let blend = palettes.get(key)
+  if (!blend) {
+    blend = gsap.utils.interpolate(a.bg, b.bg)
+    palettes.set(key, blend)
+  }
+  return blend(t)
+}
 
-const VARS: [ColorKey, string][] = [
-  ['bg', '--bg'],
-  ['text', '--text'],
-  ['accent', '--accent'],
-]
-
+// Only the body paints the background. Keep the changing RGB value out of
+// the inherited variables so it doesn't invalidate every section on scroll.
 export function applyWorld(a: World, b: World, t: number): void {
   const root = document.documentElement.style
-  for (const [key, cssVar] of VARS) {
+  document.body.style.backgroundColor = background(a, b, t)
+  for (const key of ['text', 'accent'] as const) {
     const color = a[key] === b[key] ? a[key] : String(gsap.utils.interpolate(a[key], b[key], t))
+    const cssVar = '--' + key
     if (root.getPropertyValue(cssVar) !== color) root.setProperty(cssVar, color)
   }
 }

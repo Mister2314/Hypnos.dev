@@ -1,21 +1,27 @@
-
-
+import { useScene } from '../lib/reading'
 import { useRef, useState } from 'react'
 import Line from '../components/Line'
 import SocialLinks from '../components/SocialLinks'
-import { eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
+import { eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
 import { validateEmail, type MailIssue } from '../lib/email'
 
-export default function Contact() {
-  const ref = useRef<HTMLElement>(null)
-  const copy = useCopy()
+export function useContactState() {
   const [sent, setSent] = useState<'' | 'ok' | 'sending' | 'error' | 'invalid' | 'mail'>('')
   const [mailIssue, setMailIssue] = useState<MailIssue | null>(null)
   const [mailDomain, setMailDomain] = useState('')
   const [mailFix, setMailFix] = useState('')
 
-  useGSAP(
+  const formRef = useRef<HTMLFormElement>(null)
+  const draft = useRef({ name: '', email: '', message: '' })
+  return { sent, setSent, mailIssue, setMailIssue, mailDomain, setMailDomain, mailFix, setMailFix, draft, formRef }
+}
+
+export default function Contact({ state }: { state: ReturnType<typeof useContactState> }) {
+  const ref = useRef<HTMLElement>(null)
+  const copy = useCopy()
+  const { sent, setSent, mailIssue, setMailIssue, mailDomain, setMailDomain, mailFix, setMailFix, draft, formRef } = state
+  useScene(
     () => {
       const q = gsap.utils.selector(ref)
       if (prefersReducedMotion) {
@@ -29,7 +35,7 @@ export default function Contact() {
         duration: 0.9,
         stagger: 0.05,
         ease: 'power3.out',
-        scrollTrigger: { trigger: q('.section__line')[0], start: 'top 84%' },
+        scrollTrigger: { id: 'contact-title', trigger: q('.section__line')[0], start: 'top 84%' },
       })
       gsap.from(q('.glass'), {
         y: 40,
@@ -37,10 +43,10 @@ export default function Contact() {
         scale: 0.98,
         duration: 1,
         ease: 'power3.out',
-        scrollTrigger: { trigger: q('.glass')[0], start: 'top 88%' },
+        scrollTrigger: { id: 'contact-box', trigger: q('.glass')[0], start: 'top 88%' },
       })
     },
-    { scope: ref, dependencies: [copy] },
+    ref,
   )
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -96,7 +102,13 @@ export default function Contact() {
     const first = await sendOnce()
     const result = first === 'ok' ? 'ok' : first === 'error' ? await sendOnce() : first
     // v25: uğurlu göndərişdən sonra sahələr boşalır — təkrar göndərmə riski qalmasın
-    if (result === 'ok') form.reset()
+    if (result === 'ok') {
+      draft.current = { name: '', email: '', message: '' }
+      for (const key of Object.keys(draft.current)) {
+        const field = formRef.current?.elements.namedItem(key)
+        if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = ''
+      }
+    }
     setSent(result)
   }
 
@@ -107,7 +119,12 @@ export default function Contact() {
 
       <div className="glass">
         <div className="glass__sheen" aria-hidden="true" />
-        <form className="glass__form" onSubmit={submit} noValidate>
+        <form ref={formRef} className="glass__form" onSubmit={submit} noValidate onChange={e => {
+          const field = e.target
+          if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return
+          const key = field.name
+          if (key === 'name' || key === 'email' || key === 'message') draft.current[key] = field.value
+        }}>
           {/* v24: honeypot — insanlar görmür (CSS kənara qoyur), botlar doldurur */}
           <input
             name="website"
@@ -119,15 +136,15 @@ export default function Contact() {
           />
           <label className="glass__field">
             <span>{copy.nameLabel}</span>
-            <input name="name" type="text" autoComplete="name" required />
+            <input name="name" defaultValue={draft.current.name} type="text" autoComplete="name" required />
           </label>
           <label className="glass__field">
             <span>{copy.emailLabel}</span>
-            <input name="email" type="email" autoComplete="email" required />
+            <input name="email" defaultValue={draft.current.email} type="email" autoComplete="email" required />
           </label>
           <label className="glass__field glass__field--wide">
             <span>{copy.messageLabel}</span>
-            <textarea name="message" rows={4} required />
+            <textarea name="message" defaultValue={draft.current.message} rows={4} required />
           </label>
           <button className="glass__submit" type="submit" disabled={sent === 'sending'}>
             <span>{copy.send}</span>

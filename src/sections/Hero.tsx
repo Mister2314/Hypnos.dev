@@ -5,7 +5,7 @@ import { SITE } from '../lib/site'
 import { ambient, getWorld, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
 import { fmt, useCopy } from '../lib/i18n'
 
-export default function Hero() {
+export default function Hero({ playback }: { playback: { intro: number } }) {
   const ref = useRef<HTMLElement>(null)
   const copy = useCopy()
 
@@ -15,53 +15,38 @@ export default function Hero() {
 
       if (prefersReducedMotion) return
 
-      const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } })
-      tl.from(q('.hero__eyebrow'), { y: 20, opacity: 0, duration: 0.7 })
-        .from(
-          q('.hero__word'),
-          { yPercent: 60, opacity: 0, filter: 'blur(10px)', duration: 1.1, stagger: 0.09 },
-          '-=0.35',
-        )
-        .from(q('.hero__sub, .hero__work'), { y: 18, opacity: 0, duration: 0.8 }, '-=0.6')
-        .from(q('.hero__cue'), { opacity: 0, duration: 0.6 }, '-=0.35')
-
-      // Keep the title in sync with the curtain, even on a slow first visit.
-      if (isLoaderDone()) tl.progress(1)
-      const off = onLoaderProgress(() => {
-        if (isLoaderDone() && tl.paused()) tl.play()
-      })
+      let off: (() => void) | undefined
+      if (playback.intro < 1) {
+        const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } })
+        tl.from(q('.hero__eyebrow'), { y: 20, opacity: 0, duration: 0.7 })
+          .from(
+            q('.hero__word'),
+            { yPercent: 60, opacity: 0, filter: 'blur(10px)', duration: 1.1, stagger: 0.09 },
+            '-=0.35',
+          )
+          .from(q('.hero__sub, .hero__work'), { y: 18, opacity: 0, duration: 0.8 }, '-=0.6')
+          .from(q('.hero__cue'), { opacity: 0, duration: 0.6 }, '-=0.35')
+        tl.eventCallback('onUpdate', () => { playback.intro = tl.progress() })
+        if (isLoaderDone()) tl.progress(playback.intro).play()
+        else off = onLoaderProgress(() => {
+          if (isLoaderDone() && tl.paused()) tl.play()
+        })
+      }
 
       gsap.fromTo(q('.hero__still'), { scale: 1.13 }, {
-        scale: 1,
+        scale: 1.22,
+        yPercent: 30,
         opacity: 0,
         ease: 'none',
-        scrollTrigger: { trigger: ref.current, start: 'top top', end: 'bottom top', scrub: 0.5 },
+        scrollTrigger: { id: 'hero-still', trigger: ref.current, start: 'top top', end: 'bottom top', scrub: 0.5 },
       })
 
-      gsap.to(q('.hero__inner'), {
-        yPercent: -12,
-        scale: 0.94,
-        opacity: 0,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: ref.current,
-          start: 'top top',
-          end: 'bottom top',
-          scrub: 0.5,
-        },
+      gsap.timeline({
+        scrollTrigger: { id: 'hero-exit', trigger: ref.current, start: 'top top', end: 'bottom top', scrub: true },
       })
-
-      gsap.to(q('.hero__sign'), {
-        xPercent: 6,
-        opacity: 0,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: ref.current,
-          start: 'top top',
-          end: 'bottom top',
-          scrub: 0.5,
-        },
-      })
+        .to(q('.hero__footer'), { autoAlpha: 0, duration: .14, ease: 'none' }, 0)
+        .to(q('.hero__inner'), { yPercent: -12, scale: .94, autoAlpha: 0, duration: .46, ease: 'none' }, 0)
+        .to({}, { duration: .54 }, .46)
 
       ambient(q('.hero__sign'), { y: -6, rotate: -0.9 }, 7)
 
@@ -93,14 +78,16 @@ export default function Hero() {
         </button>
       </div>
 
-      <p className="hero__sign" aria-label={fmt(copy.a11y.signed, { name: SITE.name })}>
-        {SITE.name}
-      </p>
+      <div className="hero__footer">
+        <p className="hero__sign" aria-label={fmt(copy.a11y.signed, { name: SITE.name })}>
+          {SITE.name}
+        </p>
 
-      <button className="hero__cue" type="button" onClick={() => scrollToId('leap')}>
-        <span className="hero__cue-line" />
-        <span className="hero__cue-text">{copy.heroCue}</span>
-      </button>
+        <button className="hero__cue" type="button" onClick={() => scrollToId('leap')}>
+          <span className="hero__cue-line" />
+          <span className="hero__cue-text">{copy.heroCue}</span>
+        </button>
+      </div>
     </section>
   )
 }

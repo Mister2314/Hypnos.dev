@@ -110,6 +110,8 @@ export default function Preloader() {
         <i className="cw__scrim" />
         <i className="cw__bloom" />
         <i className="sapere__scrim" />
+        {/* Warm the same rounded light and shadow layers used by the contact panel. */}
+        <div className="glass"><i className="glass__sheen" /></div>
       </div>
       <p className="preloader__name">Khayal</p>
       <div className="preloader__bar" aria-hidden="true">

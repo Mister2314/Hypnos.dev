@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useSyncExternalStore } from 'react'
-import { ScrollTrigger } from './scroll'
+import { rememberReading } from './reading'
 import type { MailIssue } from './email'
 
 export type Lang = 'en' | 'az' | 'tr'
@@ -36,6 +36,7 @@ export function getLang(): Lang {
 
 export function setLang(l: Lang): void {
   if (l === lang) return
+  rememberReading()
   lang = l
   try {
     localStorage.setItem(KEY, l)
@@ -44,9 +45,6 @@ export function setLang(l: Lang): void {
   }
   document.documentElement.lang = l
   listeners.forEach((fn) => fn())
-  // v14: key={lang} remount VAR — bölmə hündürlükləri dəyişir, ona görə
-  // ölçülər yenilənməlidir (Backdrop 'refresh' event-inə qoşuludur).
-  requestAnimationFrame(() => ScrollTrigger.refresh())
 }
 
 function subscribe(fn: () => void): () => void {
@@ -73,7 +71,6 @@ export type ProjectCopy = {
   title: string
   kind: string
   stack: string
-  blurb: string
 }
 
 export type FaqItem = { q: string; a: string }
@@ -108,6 +105,9 @@ export type Copy = {
   speakAnswer: string
   speakReflection: string
   workLine: string
+  prevProject: string
+  nextProject: string
+  workStatus: string
   projects: ProjectCopy[]
   questionsHead: string
   faq: FaqItem[]
@@ -147,6 +147,7 @@ export type A11y = {
   goToQuestion: string
   /** `{name}` */
   signed: string
+  replaySignature: string
   handsReach: string
   handsOpen: string
   soundOff: string
@@ -163,7 +164,7 @@ export function fmt(t: string, v: Record<string, string | number>): string {
 const EN: Copy = {
   navHello: 'Say hello',
   heroTitle: ['Hi,', "I'm", 'Khayal.'],
-  heroSub: 'Want to get to know me? Let’s start with the films I love. Then I’ll show you what I’ve built.',
+  heroSub: 'Want to get to know me? Let’s start with the films I love.',
   heroCue: 'Scroll down',
   heroWork: 'See my work',
   projectCode: 'View on GitHub',
@@ -192,46 +193,47 @@ const EN: Copy = {
   speakAdmission: "I don't believe there will be anyone who could ask a question like that.",
   speakAnswer: 'Better to speak.',
   speakReflection: 'I kept quiet for years. This page is what I couldn’t say back then.',
-  workLine: "You can look through the code for the first one. I’m still building the second.",
+  workLine: 'Coming soon.',
+  prevProject: 'Previous project',
+  nextProject: 'Next project',
+  workStatus: 'In progress',
   projects: [
     {
       title: 'Portfolio',
       kind: 'Web',
       stack: 'React · TypeScript',
-      blurb: 'My second portfolio — mostly a design playground while I tested layouts. A template of sorts.',
     },
     {
       title: 'Lunora',
       kind: 'Mobile app',
       stack: 'React Native · TypeScript · Supabase',
-      blurb: 'Coming soon.',
     },
   ],
   questionsHead: 'Things people ask me',
   faq: [
     {
-      q: 'Who are you, exactly?',
-      a: 'Nineteen. Azerbaijani. Second year of an IT degree. I try to build things and I read as much as I can.',
+      q: 'Can you tell me a bit about yourself?',
+      a: 'I’m 19, from Azerbaijan and in my second year of studying IT. I try to make things and read as much as I can.',
     },
     {
-      q: 'What do you actually do?',
-      a: 'Interface work mostly — the part where a screen starts feeling like something. Some front-end, some mobile.',
+      q: 'What are you up to these days?',
+      a: 'I started with frontend and still have frontend projects. Lately I’ve been working more with AI and learning vibe coding.',
     },
     {
-      q: 'Why so many worlds on one page?',
-      a: 'Because a single tidy summary of a person is a lie. These are the ones that made me, and I refuse to rank them.',
+      q: 'Why these scenes?',
+      a: 'If you want to get to know me, start here. Each scene says a little about what makes me who I am and how I see life.',
     },
     {
-      q: 'Are you available for work?',
-      a: 'Available for remote and part-time work — and open to anything I can learn from.',
+      q: 'Can you take on work right now?',
+      a: 'I have afternoon classes in 2026–27, so remote or part-time work suits me. I’m open to anything I can learn from.',
     },
     {
       q: 'What are you learning right now?',
-      a: 'Front-end properly, working with AI, and vibe coding. AI genuinely pulls me in.',
+      a: 'I’m learning how to use Codex and work with skills.',
     },
   ],
   questionsHint: 'drag or ← →',
-  contactLine: 'Write me something. We can start there.',
+  contactLine: 'Want to get in touch? Drop me a line. Let’s get to know each other.',
   nameLabel: 'Name',
   emailLabel: 'Email',
   messageLabel: 'Message',
@@ -264,6 +266,7 @@ const EN: Copy = {
     questionOf: 'Question {i} of {total}: {q}',
     goToQuestion: 'Go to question {i}',
     signed: 'Signed, {name}',
+    replaySignature: 'Replay the signature',
     handsReach: 'A marble hand points down from the upper left.',
     handsOpen: 'A marble hand points up from the lower right.',
     soundOff: 'Turn the sound off',
@@ -288,7 +291,7 @@ const EN: Copy = {
 const AZ: Copy = {
   navHello: 'Salam de',
   heroTitle: ['Salam,', 'mən', 'Xəyalam.'],
-  heroSub: 'Məni tanımaq istəyirsənsə, gəl sevdiyim filmlərdən başlayaq. Sonra sənə nə düzəltdiyimi göstərərəm.',
+  heroSub: 'Məni tanımaq istəyirsənsə, gəl sevdiyim filmlərdən başlayaq.',
   heroCue: 'sonadək sürüşdür',
   heroWork: 'İşlərimə bax',
   projectCode: 'GitHub-da bax',
@@ -317,46 +320,47 @@ const AZ: Copy = {
   speakAdmission: 'Belə bir sualı soruşa biləcək birinin olacağına inanmıram.',
   speakAnswer: 'Danışmaq daha yaxşıdır.',
   speakReflection: 'Mən illərlə susmağı seçmişdim. Bu səhifə o vaxt deyə bilmədiklərimdi.',
-  workLine: 'Birinin koduna baxa bilərsən. O birini hələ düzəldirəm.',
+  workLine: 'Tezliklə.',
+  prevProject: 'Əvvəlki layihə',
+  nextProject: 'Növbəti layihə',
+  workStatus: 'Hazırlanır',
   projects: [
     {
       title: 'Portfolio',
       kind: 'Veb',
       stack: 'React · TypeScript',
-      blurb: 'İkinci portfoliom — əsasən dizayn ideyalarını sınadığım yer. Bir növ şablon.',
     },
     {
       title: 'Lunora',
       kind: 'Mobil tətbiq',
       stack: 'React Native · TypeScript · Supabase',
-      blurb: 'Tezliklə.',
     },
   ],
   questionsHead: 'Məndən soruşulanlar',
   faq: [
     {
-      q: 'Dəqiq kimsən?',
-      a: 'On doqquz yaşım var. Azərbaycanlıyam. İT ixtisası üzrə 2-ci kursda oxuyuram. Bir şeylər etməyə çalışıram və bacardığım qədər çox oxumağa çalışıram.',
+      q: 'Bir az özündən danışarsan?',
+      a: '19 yaşım var. Azərbaycanlıyam, İT üzrə ikinci kursda oxuyuram. Nəsə düzəltməyə çalışıram, bir də bacardıqca çox oxuyuram.',
     },
     {
-      q: 'Əslində nə edirsən?',
-      a: 'Əsasən interfeys işləri — ekranın nəsə hiss etdirməyə başladığı hissə. Bir az front-end, bir az mobil.',
+      q: 'Hazırda nələr edirsən?',
+      a: 'Frontend-lə başladım, hələ də bu sahədə işlərim var. Son vaxtlar daha çox AI ilə işləyirəm, vibe coding öyrənirəm.',
     },
     {
-      q: 'Bir səhifədə bu qədər dünya nə üçündür?',
-      a: 'Çünki insanın tək səliqəli xülasəsi yalandır. Bunlar məni meydana gətirənlərdir və onları dərəcələməkdən imtina edirəm.',
+      q: 'Bu səhnələri niyə seçmisən?',
+      a: 'Məni tanımaq istəyirsənsə, elə burdan başla. Bu səhnələrdə məni mən eləyən şeylər də var, həyata necə baxdığım da.',
     },
     {
-      q: 'İşə müsaitsən?',
-      a: 'Remote və yarımştat işlər üçün uyğunam — öyrənə biləcəyim hər şeyə açığam.',
+      q: 'İndi işləmək sənə uyğundur?',
+      a: 'Hə, remote və ya part-time. 2026–2027-ci tədris ilində günorta növbəsində oxuyuram. Yeni nəsə öyrənməyə də açığam.',
     },
     {
       q: 'İndi nə öyrənirsən?',
-      a: 'Front-end-i düzgün öyrənirəm, AI ilə işləməyi və vibe coding-i öyrənirəm — AI-a ciddi marağım var.',
+      a: 'Codex-lə işləməyi, skill-lərdən necə istifadə eləməyi öyrənirəm.',
     },
   ],
   questionsHint: 'çək və ya ← →',
-  contactLine: 'Nəsə yaz. Elə belə də tanış olarıq.',
+  contactLine: 'Əlaqə saxlamaq istəyirsən? Yaz, tanış olaq.',
   nameLabel: 'Ad',
   emailLabel: 'Email',
   messageLabel: 'Mesaj',
@@ -389,6 +393,7 @@ const AZ: Copy = {
     questionOf: '{total} sualdan {i}-si: {q}',
     goToQuestion: '{i}-ci suala keç',
     signed: 'İmza: {name}',
+    replaySignature: 'İmzanı yenidən çək',
     handsReach: 'Sol yuxarıdan yazıya uzanan mərmər əl.',
     handsOpen: 'Sağ aşağıdan yazıya uzanan mərmər əl.',
     soundOff: 'Səsi söndür',
@@ -413,7 +418,7 @@ const AZ: Copy = {
 const TR: Copy = {
   navHello: 'Merhaba de',
   heroTitle: ['Merhaba,', 'ben', 'Khayal.'],
-  heroSub: 'Beni tanımak istersen sevdiğim filmlerden başlayalım. Sonra sana neler yaptığımı gösteririm.',
+  heroSub: 'Beni tanımak istersen sevdiğim filmlerden başlayalım.',
   heroCue: 'sonuna kadar kaydır',
   heroWork: 'İşlerime bak',
   projectCode: 'GitHub’da gör',
@@ -442,46 +447,47 @@ const TR: Copy = {
   speakAdmission: 'Böyle bir soruyu sorabilecek birinin olacağına inanmıyorum.',
   speakAnswer: 'Konuşmak daha iyi.',
   speakReflection: 'Yıllarca susmayı seçtim. Bu sayfa o zaman söyleyemediklerim.',
-  workLine: 'İlkinin koduna bakabilirsin. Diğeri üzerinde hâlâ çalışıyorum.',
+  workLine: 'Yakında.',
+  prevProject: 'Önceki proje',
+  nextProject: 'Sonraki proje',
+  workStatus: 'Hazırlanıyor',
   projects: [
     {
       title: 'Portfolio',
       kind: 'Web',
       stack: 'React · TypeScript',
-      blurb: 'İkinci portfolyom — ağırlıklı olarak tasarım fikirlerini denediğim yer. Bir nevi şablon.',
     },
     {
       title: 'Lunora',
       kind: 'Mobil uygulama',
       stack: 'React Native · TypeScript · Supabase',
-      blurb: 'Yakında.',
     },
   ],
   questionsHead: 'Bana sorulanlar',
   faq: [
     {
-      q: 'Tam olarak kimsin?',
-      a: 'On dokuz yaşındayım. Azerbaycanlıyım. BT bölümünün ikinci yılında okuyorum. Bir şeyler yapmaya çalışıyorum ve yapabildiğim kadar çok okumaya çalışıyorum.',
+      q: 'Biraz kendinden bahseder misin?',
+      a: '19 yaşındayım, Azerbaycanlıyım. Bilişim bölümünde ikinci sınıftayım. Bir şeyler yapmaya çalışıyorum, fırsat buldukça okuyorum.',
     },
     {
-      q: 'Aslında ne yapıyorsun?',
-      a: 'Çoğunlukla arayüz işi — ekranın bir şey hissettirmeye başladığı kısım. Biraz front-end, biraz mobil.',
+      q: 'Bu aralar neler yapıyorsun?',
+      a: 'Frontend’le başladım, hâlâ frontend işlerim var. Bu aralar daha çok yapay zekâyla çalışıyorum, vibe coding öğreniyorum.',
     },
     {
-      q: 'Tek sayfada bu kadar dünya neden?',
-      a: 'Çünkü bir insanın tek derli toplu özeti yalandır. Bunlar beni yapan şeyler ve onları sıralamayı reddediyorum.',
+      q: 'Neden bu sahneleri seçtin?',
+      a: 'Beni tanımak istiyorsan buradan başla. Her birinde beni ben yapan, hayata nasıl baktığımı anlatan bir şey var.',
     },
     {
-      q: 'İşe müsait misin?',
-      a: 'Uzaktan ve yarı zamanlı işler için uygunum — öğrenebileceğim her şeye açığım.',
+      q: 'Şu an çalışabilir misin?',
+      a: '2026–2027’de derslerim öğleden sonra. O yüzden uzaktan veya yarı zamanlı işler bana uyuyor. Yeni şeyler öğrenebileceğim işlere açığım.',
     },
     {
-      q: 'Şu anda ne öğreniyorsun?',
-      a: 'Front-end’i düzgün öğreniyorum, AI ile çalışmayı ve vibe coding’i öğreniyorum — AI’ya gerçekten ilgi duyuyorum.',
+      q: 'Şu an ne öğreniyorsun?',
+      a: 'Codex’le çalışmayı ve skill’leri nasıl kullanacağımı öğreniyorum.',
     },
   ],
   questionsHint: 'sürükle ya da ← →',
-  contactLine: 'Bir şeyler yaz. Böyle tanışırız işte.',
+  contactLine: 'İletişime geçmek ister misin? Yaz, tanışalım.',
   nameLabel: 'İsim',
   emailLabel: 'E-posta',
   messageLabel: 'Mesaj',
@@ -514,6 +520,7 @@ const TR: Copy = {
     questionOf: '{total} sorudan {i}.: {q}',
     goToQuestion: '{i}. soruya git',
     signed: 'İmza: {name}',
+    replaySignature: 'İmzayı yeniden çiz',
     handsReach: 'Sol üstten yazıya uzanan mermer el.',
     handsOpen: 'Sağ alttan yazıya uzanan mermer el.',
     soundOff: 'Sesi kapat',

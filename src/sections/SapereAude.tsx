@@ -1,32 +1,23 @@
-
-
-import { useEffect, useRef } from 'react'
+import { useScene } from '../lib/reading'
+import { useRef } from 'react'
 import Line from '../components/Line'
-import { eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
+import { eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
-import { mountSequence } from '../lib/sequence'
+import { useFilm } from '../lib/sequence'
 
 export default function SapereAude() {
   const ref = useRef<HTMLElement>(null)
   const copy = useCopy()
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const { host } = useFilm('sapere__video', {
+    highDir: 'sapere/frames-1440',
+    lowDir: 'sapere/frames-1280',
+    poster: 'sapere/poster-1920.webp',
+    ease: 0.07,
 
-  useEffect(
-    () =>
-      mountSequence({
-        canvas: canvasRef.current!,
-        trigger: ref.current,
-        highDir: 'sapere/frames-1440',
-        lowDir: 'sapere/frames-1280',
-        poster: 'sapere/poster-1920.webp',
-        ease: 0.07,
+    focusX: 0.7,
+  })
 
-        focusX: 0.7,
-      }),
-    [],
-  )
-
-  useGSAP(
+  useScene(
     () => {
       const q = gsap.utils.selector(ref)
       const base = q('.sapere__rule-base')[0] as unknown as SVGPathElement | undefined
@@ -50,6 +41,7 @@ export default function SapereAude() {
           trigger: ref.current,
           start: 'top top',
           end: 'bottom bottom',
+          id: 'sapere',
           scrub: 0.6,
         },
       })
@@ -61,7 +53,7 @@ export default function SapereAude() {
         opacity: 0,
         filter: 'blur(8px)',
         duration: 0.08,
-        stagger: 0.012,
+        stagger: { amount: .13 },
       }, 0.04)
 
       if (base) {
@@ -82,13 +74,13 @@ export default function SapereAude() {
 
       tl.from(q('.sapere__caption'), { opacity: 0, duration: 0.07 }, 0.42)
     },
-    { scope: ref, dependencies: [copy] },
+    ref,
   )
 
   return (
     <section className="section section--sapere" data-world="sapere" id="sapere" ref={ref}>
       <div className="sapere__stage">
-        <canvas ref={canvasRef} className="sapere__video" aria-hidden="true" />
+        <div ref={host} style={{ display: 'contents' }} />
         <div className="sapere__scrim" aria-hidden="true" />
 
         <div className="sapere__inner">

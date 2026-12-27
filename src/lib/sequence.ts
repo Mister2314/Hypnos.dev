@@ -1,5 +1,6 @@
 
 
+import { useLayoutEffect, useRef } from 'react'
 import { gsap, prefersReducedMotion, ScrollTrigger } from './scroll'
 import { PERF, isNarrow, pickTierDir } from './perf'
 import { registerSequence, setSequenceFraction, markSequenceSkipped, unregisterSequence } from './loader'
@@ -49,13 +50,57 @@ export type SequenceSpec = {
   focusXMobile?: number
 }
 
-export function mountSequence(spec: SequenceSpec): () => void {
-  const { canvas, trigger, highDir, lowDir, poster: posterPath } = spec
-  if (!canvas || !trigger) return () => {}
+// React replaces the translated tree. Keep each film's surface, in-flight
+// decodes and easing state alive across the synchronous unmount/mount pair.
+type Film = {
+  canvas: HTMLCanvasElement
+  attach: (section: HTMLElement) => void
+  dispose: () => void
+  host: HTMLElement | null
+}
+const films = new Map<string, Film>()
+
+export function useFilm(className: string, options: Omit<SequenceSpec, 'trigger' | 'canvas'>) {
+  const host = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const spec = useRef(options)
+  useLayoutEffect(() => {
+    const el = host.current!
+    const section = el.closest('section')!
+    const key = spec.current.highDir
+    let film = films.get(key)
+    const canvas = film?.canvas ?? document.createElement('canvas')
+    canvas.className = className
+    canvas.setAttribute('aria-hidden', 'true')
+    el.appendChild(canvas)
+    canvasRef.current = canvas
+    if (!film) {
+      film = { canvas, host: el, ...mountSequence({ ...spec.current, trigger: section, canvas }) }
+      films.set(key, film)
+    } else {
+      film.host = el
+      film.attach(section)
+    }
+    return () => {
+      film.host = null
+      canvasRef.current = null
+      queueMicrotask(() => {
+        if (film.host) return
+        film.dispose()
+        films.delete(key)
+      })
+    }
+  }, [className])
+  return { host, canvasRef }
+}
+
+function mountSequence(spec: SequenceSpec): Pick<Film, 'attach' | 'dispose'> {
+  const { canvas, trigger, highDir, lowDir, poster: posterPath, focusXMobile, focusX, ease } = spec
+  if (!trigger) throw new Error("Missing film section")
   const ctx = canvas.getContext('2d')
   if (!ctx) {
     canvas.style.display = 'none'
-    return () => {}
+    return { attach() {}, dispose() {} }
   }
 
   let alive = true
@@ -78,7 +123,7 @@ export function mountSequence(spec: SequenceSpec): () => void {
     const dw = img.width * s
     const dh = img.height * s
     // v20: mobil üçün ayrıca kadro mərkəzi — portret kəsimində üzlər itməsin
-    const fx = (isNarrow() && spec.focusXMobile !== undefined ? spec.focusXMobile : spec.focusX) ?? 0.5
+    const fx = (isNarrow() && focusXMobile !== undefined ? focusXMobile : focusX) ?? 0.5
     ctx.drawImage(img, (canvas.width - dw) * fx, (canvas.height - dh) / 2, dw, dh)
   }
 
@@ -312,8 +357,8 @@ export function mountSequence(spec: SequenceSpec): () => void {
   resize()
   window.addEventListener('resize', resize)
 
-  const st = ScrollTrigger.create({
-    trigger,
+  const bind = (section: HTMLElement) => ScrollTrigger.create({
+    trigger: section,
     start: 'top top',
     end: 'bottom bottom',
     onUpdate: (self) => {
@@ -321,6 +366,12 @@ export function mountSequence(spec: SequenceSpec): () => void {
     },
   })
 
+  let st = bind(trigger)
+  const attach = (section: HTMLElement) => {
+    st.kill()
+    st = bind(section)
+    progressRef.v = st.progress
+  }
   let running = false
   let tickerAttached = false
   let smooth = st.progress
@@ -328,6 +379,7 @@ export function mountSequence(spec: SequenceSpec): () => void {
   let tick: (() => void) | null = null
   const io = new IntersectionObserver(
     ([entry]) => {
+      if (!alive) return
       const nextRunning = entry.isIntersecting
       if (running === nextRunning) return
       running = nextRunning
@@ -364,6 +416,7 @@ export function mountSequence(spec: SequenceSpec): () => void {
   // oynayıb "geri qayıtmağa çalışmasın" (onun orijinal şikayəti)
   const cleanup = () => {
     alive = false
+    poster.onload = null
     if (tick && tickerAttached) gsap.ticker.remove(tick)
     tickerAttached = false
     window.removeEventListener('resize', resize)
@@ -377,11 +430,11 @@ export function mountSequence(spec: SequenceSpec): () => void {
   if (prefersReducedMotion) {
     if (poster.complete && poster.naturalWidth > 0) draw()
     else poster.onload = () => draw()
-    return cleanup
+    return { attach, dispose: cleanup }
   }
   tick = () => {
     if (!running) return
-    smooth += (progressRef.v - smooth) * (spec.ease ?? 0.08)
+    smooth += (progressRef.v - smooth) * (ease ?? 0.08)
     const next = Math.round(smooth * Math.max(1, n - 1))
     if (next !== idx) {
       idx = next
@@ -394,5 +447,5 @@ export function mountSequence(spec: SequenceSpec): () => void {
     tickerAttached = true
   }
 
-  return cleanup
+  return { attach, dispose: cleanup }
 }
