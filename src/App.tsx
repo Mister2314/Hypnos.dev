@@ -1,8 +1,8 @@
 /**
  * App — səhifə quruluşu.
  *
- * Sıra **məcburidir** və `WORLDS` ilə 1:1 üst-üstə düşür (`lib/scroll.ts`) — 11 səhnə:
- *   hero · leap · summer · speak · hands · counterweight · sapere ·
+ * Sıra **məcburidir** və `WORLDS` ilə 1:1 üst-üstə düşür (`lib/scroll.ts`) — 10 səhnə:
+ *   hero · leap · summer · speak · counterweight · sapere ·
  *   work · questions · contact · signature
  *
  * ⚠️ `<Backdrop />` ən sonda: ScrollTrigger-ləri bölmələrdən SONRA yaranır → refresh düzgün.
@@ -22,7 +22,6 @@ import Hero from './sections/Hero'
 import TheLeap from './sections/TheLeap'
 import Summer from './sections/Summer'
 import SpeakOrDie from './sections/SpeakOrDie'
-import TheHands from './sections/TheHands'
 import TheCounterweight from './sections/TheCounterweight'
 import SapereAude from './sections/SapereAude'
 import Work from './sections/Work'
@@ -52,7 +51,6 @@ export default function App() {
         <TheLeap />
         <Summer />
         <SpeakOrDie />
-        <TheHands />
         <TheCounterweight />
         <SapereAude />
         <Work />

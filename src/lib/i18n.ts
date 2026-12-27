@@ -83,16 +83,18 @@ export type Copy = {
   heroTitle: [string, string, string]
   heroSub: string
   heroCue: string
+  heroWork: string
+  projectCode: string
   /** v31: başlanğıc bələdçisi — səs düyməsi + sağ fəsillər (ox + izah) */
   hintSound: string
   hintChapters: string
   /** v31: video fəsillərində duranda — "sayt donmur" bildirişi */
   hintNotStuck: string
+  hintSwipe: string
+  hintKey: string
   summerLine: string
   summerCaptionFilm: string
   summerCaptionRest: string
-  handsLine: string
-  handsCaption: string
   cwQuote: string
   cwPersonal: string
   sapereLine: string
@@ -106,12 +108,6 @@ export type Copy = {
   speakAnswer: string
   speakReflection: string
   workLine: string
-  workFoot: string
-  /** "Now" bloku — işlər siyahısının altında */
-  nowHead: string
-  nowLines: string[]
-  /** hansı sətir playlist linkinə çevrilir (SITE.playlist boşdursa mətn qalır) */
-  nowPlaylistIndex: number
   projects: ProjectCopy[]
   questionsHead: string
   faq: FaqItem[]
@@ -167,18 +163,20 @@ export function fmt(t: string, v: Record<string, string | number>): string {
 const EN: Copy = {
   navHello: 'Say hello',
   heroTitle: ['Hi,', "I'm", 'Khayal.'],
-  heroSub: 'I keep more worlds than one head should hold. Scroll — I’ll show you a few.',
-  heroCue: 'scroll — all the way down',
-  hintSound: 'music is playing — click here to stop it',
-  hintChapters: 'chapters — click one to jump straight there',
-  hintNotStuck: 'don’t worry — the site isn’t stuck. The film keeps playing as you scroll',
-  summerLine: 'I was born in August. That probably explains everything.',
+  heroSub: 'Want to get to know me? Let’s start with the films I love. Then I’ll show you what I’ve built.',
+  heroCue: 'Scroll down',
+  heroWork: 'See my work',
+  projectCode: 'View on GitHub',
+  hintSound: 'Tap to turn music on or off',
+  hintChapters: 'Choose a chapter',
+  hintNotStuck: 'Scroll down to keep going.',
+  hintSwipe: 'Swipe up to continue.',
+  hintKey: 'Press ↓ to continue.',
+  summerLine: 'I was born in August. Maybe that explains it all.',
   summerCaptionFilm: 'Call Me By Your Name',
   summerCaptionRest: ' — the summer that never really ended.',
-  handsLine: 'Nothing ever happened in the touch. Everything happened in the gap.',
-  handsCaption: 'After Michelangelo — the spark never lands, it only almost does.',
   cwQuote: 'You were never broken.',
-  cwPersonal: 'So I keep the flaws. They are the only proof the work is mine.',
+  cwPersonal: 'I’ve got flaws. We all do. I try to make fewer mistakes each time.',
   sapereLine: 'A teacher I never met taught me to question everything, including myself.',
   sapereSubEm: 'Sapere aude.',
   sapereSubRest: ' I dared. Now I can’t stop asking.',
@@ -193,17 +191,8 @@ const EN: Copy = {
   },
   speakAdmission: "I don't believe there will be anyone who could ask a question like that.",
   speakAnswer: 'Better to speak.',
-  speakReflection: 'I spent years picking the other one. This page is the answer I kept not giving.',
-  workLine: "I'd rather show you a few real things than ten neat ones.",
-  workFoot:
-    'More in progress. The rest of it lives in the chapters above, which are the honest portfolio anyway.',
-  nowHead: 'Now',
-  nowLines: [
-    'Working on Lunora',
-    'Reading Qaraqan’s «İkinci addım»',
-    'Listening to the same playlist, always',
-  ],
-  nowPlaylistIndex: 2,
+  speakReflection: 'I kept quiet for years. This page is what I couldn’t say back then.',
+  workLine: "You can look through the code for the first one. I’m still building the second.",
   projects: [
     {
       title: 'Portfolio',
@@ -216,12 +205,6 @@ const EN: Copy = {
       kind: 'Mobile app',
       stack: 'React Native · TypeScript · Supabase',
       blurb: 'Coming soon.',
-    },
-    {
-      title: 'This site',
-      kind: 'Web',
-      stack: 'React · GSAP · hand-written WebGL',
-      blurb: 'Not built to show off — the first site that is entirely me.',
     },
   ],
   questionsHead: 'Things people ask me',
@@ -246,13 +229,9 @@ const EN: Copy = {
       q: 'What are you learning right now?',
       a: 'Front-end properly, working with AI, and vibe coding. AI genuinely pulls me in.',
     },
-    {
-      q: 'What is the deal with the hands?',
-      a: "This is Michelangelo's «The Creation of Adam». God's and Adam's fingers almost touch, but they don't. All of creation is in that gap.",
-    },
   ],
   questionsHint: 'drag or ← →',
-  contactLine: 'Say something. Knowing each other starts with one sentence.',
+  contactLine: 'Write me something. We can start there.',
   nameLabel: 'Name',
   emailLabel: 'Email',
   messageLabel: 'Message',
@@ -285,8 +264,8 @@ const EN: Copy = {
     questionOf: 'Question {i} of {total}: {q}',
     goToQuestion: 'Go to question {i}',
     signed: 'Signed, {name}',
-    handsReach: 'A marble hand reaching in from the left, index finger extended.',
-    handsOpen: 'A marble hand reaching in from the right, index finger relaxed.',
+    handsReach: 'A marble hand points down from the upper left.',
+    handsOpen: 'A marble hand points up from the lower right.',
     soundOff: 'Turn the sound off',
     soundOn: 'Turn the sound on',
   },
@@ -294,7 +273,6 @@ const EN: Copy = {
     hero: 'Overture',
     leap: 'The Leap',
     summer: 'Summer',
-    hands: 'The Hands',
     counterweight: 'The Counterweight',
     sapere: 'Sapere aude',
     speak: 'Speak or die',
@@ -310,24 +288,26 @@ const EN: Copy = {
 const AZ: Copy = {
   navHello: 'Salam de',
   heroTitle: ['Salam,', 'mən', 'Xəyalam.'],
-  heroSub: 'Bir başın daşıya bildiyindən çox dünya saxlayıram. Sürüşdür — sənə bir neçəsini göstərəcəyəm.',
+  heroSub: 'Məni tanımaq istəyirsənsə, gəl sevdiyim filmlərdən başlayaq. Sonra sənə nə düzəltdiyimi göstərərəm.',
   heroCue: 'sonadək sürüşdür',
-  hintSound: 'musiqi açıqdır — dayandırmaq üçün bura bas',
-  hintChapters: 'fəsillər — birinə bas, birbaşa oraya atla',
-  hintNotStuck: 'narahat olma — sayt donmur. Film sürüşdürdükcə davam edir',
-  summerLine: 'Avqustda doğulmuşam. Bu, bəlkə də hər şeyi izah edir.',
+  heroWork: 'İşlərimə bax',
+  projectCode: 'GitHub-da bax',
+  hintSound: 'Musiqini buradan açıb-bağla',
+  hintChapters: 'Fəsil seç',
+  hintNotStuck: 'Davam etmək üçün səhifəni aşağı sürüşdür.',
+  hintSwipe: 'Davam etmək üçün barmağını yuxarı sürüşdür.',
+  hintKey: 'Davam etmək üçün ↓ düyməsinə bas.',
+  summerLine: 'Avqustda doğulmuşam. Bəlkə də hər şey elə ondandı.',
   summerCaptionFilm: 'Call Me By Your Name',
   summerCaptionRest: ' — heç bitməyən yay.',
-  handsLine: 'Toxunuşda heç nə baş vermədi. Hər şey boşluqda baş verdi.',
-  handsCaption: 'Michelangelo-dan sonra — qığılcım heç vaxt düşmür, sadəcə az qalır ki, düşsün.',
   cwQuote: 'Sən heç vaxt qırılmamışdın.',
-  cwPersonal: 'Ona görə qüsurlarımı saxlayıram. Onlar işin mənə aid olduğunun yeganə sübutudur.',
+  cwPersonal: 'Qüsurlarım var. İnsanıq da. Çalışıram hər dəfə daha az səhv eləyim.',
   sapereLine: 'Heç görüşmədiyim bir müəllim mənə hər şeyi — özümü də — sorğulamağı öyrətdi.',
   sapereSubEm: 'Sapere aude.',
   sapereSubRest: ' Cəsarət etdim. Artıq soruşmağı dayandıra bilmirəm.',
   sapereCaption: 'Merli · bilməyə cəsarət et',
   leapQuote: 'Ağzı olan hekayəmin necə olması lazım olduğunu deyir.',
-  leapNah: 'Yox! Mən öz bildiyimi edəcəyəm.',
+  leapNah: 'Yox. Mən öz bildiyimi eləyəcəm.',
   speakQ: {
     words: ['Danışmaq', 'yaxşıdır,', 'yoxsa', 'ölmək'],
     speak: 0,
@@ -336,17 +316,8 @@ const AZ: Copy = {
   },
   speakAdmission: 'Belə bir sualı soruşa biləcək birinin olacağına inanmıram.',
   speakAnswer: 'Danışmaq daha yaxşıdır.',
-  speakReflection: 'İllər boyu digərini seçdim. Bu səhifə vermədiyim cavabdır.',
-  workLine: 'On səliqəli şey yerinə sənə bir neçə real şey göstərmək istəyirəm.',
-  workFoot:
-    'Daha çoxu yoldadır. Qalanı yuxarıdakı fəsillərdə yaşayır — ən səmimi portfolyo onsuz da odur.',
-  nowHead: 'İndi',
-  nowLines: [
-    'Lunora üstündə işləyirəm',
-    'Qaraqanın «İkinci addım»ını oxuyuram',
-    'Həmişə dinlədiyim playlist-i dinləyirəm',
-  ],
-  nowPlaylistIndex: 2,
+  speakReflection: 'Mən illərlə susmağı seçmişdim. Bu səhifə o vaxt deyə bilmədiklərimdi.',
+  workLine: 'Birinin koduna baxa bilərsən. O birini hələ düzəldirəm.',
   projects: [
     {
       title: 'Portfolio',
@@ -359,12 +330,6 @@ const AZ: Copy = {
       kind: 'Mobil tətbiq',
       stack: 'React Native · TypeScript · Supabase',
       blurb: 'Tezliklə.',
-    },
-    {
-      title: 'Bu sayt',
-      kind: 'Veb',
-      stack: 'React · GSAP · əl ilə yazılmış WebGL',
-      blurb: 'Nümayiş üçün deyil — ürəyimə ilk dəfə “mən buyam” dedirən saytdır: tamamilə məni əks etdirir.',
     },
   ],
   questionsHead: 'Məndən soruşulanlar',
@@ -389,13 +354,9 @@ const AZ: Copy = {
       q: 'İndi nə öyrənirsən?',
       a: 'Front-end-i düzgün öyrənirəm, AI ilə işləməyi və vibe coding-i öyrənirəm — AI-a ciddi marağım var.',
     },
-    {
-      q: 'Əllərin məsələsi nədir?',
-      a: 'Bu, Mikelancelonun «Adəmin yaradılışı» əsəridir. Tanrı ilə Adəmin barmaqları toxunmağa az qalır, amma toxunmur. Bütün yaradılış o toxunmayan yerdədir.',
-    },
   ],
   questionsHint: 'çək və ya ← →',
-  contactLine: 'Bir şey de. Tanışlıq bir cümlədən başlayır.',
+  contactLine: 'Nəsə yaz. Elə belə də tanış olarıq.',
   nameLabel: 'Ad',
   emailLabel: 'Email',
   messageLabel: 'Mesaj',
@@ -428,8 +389,8 @@ const AZ: Copy = {
     questionOf: '{total} sualdan {i}-si: {q}',
     goToQuestion: '{i}-ci suala keç',
     signed: 'İmza: {name}',
-    handsReach: 'Soldan uzanan mərmər əl, şəhadət barmağı açıq.',
-    handsOpen: 'Sağdan uzanan mərmər əl, şəhadət barmağı rahat.',
+    handsReach: 'Sol yuxarıdan yazıya uzanan mərmər əl.',
+    handsOpen: 'Sağ aşağıdan yazıya uzanan mərmər əl.',
     soundOff: 'Səsi söndür',
     soundOn: 'Səsi yandır',
   },
@@ -437,7 +398,6 @@ const AZ: Copy = {
     hero: 'Uvertüra',
     leap: 'Tullanış',
     summer: 'Yay',
-    hands: 'Əllər',
     counterweight: 'Əks çəki',
     sapere: 'Sapere aude',
     speak: 'Danış və ya öl',
@@ -453,24 +413,26 @@ const AZ: Copy = {
 const TR: Copy = {
   navHello: 'Merhaba de',
   heroTitle: ['Merhaba,', 'ben', 'Khayal.'],
-  heroSub: 'Bir kafanın taşıyabileceğinden çok dünya taşıyorum. Kaydır — sana birkaçını göstereceğim.',
+  heroSub: 'Beni tanımak istersen sevdiğim filmlerden başlayalım. Sonra sana neler yaptığımı gösteririm.',
   heroCue: 'sonuna kadar kaydır',
-  hintSound: 'müzik çalıyor — durdurmak için buraya tıkla',
-  hintChapters: 'bölümler — birine tıkla, doğrudan oraya git',
-  hintNotStuck: 'endişelenme — site donmadı. Film kaydırdıkça devam eder',
-  summerLine: 'Ağustos ayında doğdum. Bu, her şeyi açıklıyor galiba.',
+  heroWork: 'İşlerime bak',
+  projectCode: 'GitHub’da gör',
+  hintSound: 'Müziği buradan açıp kapat',
+  hintChapters: 'Bir bölüm seç',
+  hintNotStuck: 'Devam etmek için sayfayı aşağı kaydır.',
+  hintSwipe: 'Devam etmek için parmağını yukarı kaydır.',
+  hintKey: 'Devam etmek için ↓ tuşuna bas.',
+  summerLine: 'Ağustosta doğdum. Belki de her şey ondandır.',
   summerCaptionFilm: 'Call Me By Your Name',
   summerCaptionRest: ' — hiç bitmeyen yaz.',
-  handsLine: 'Dokunuşta hiçbir şey olmadı. Her şey boşlukta oldu.',
-  handsCaption: 'Michelangelo’dan sonra — kıvılcım asla düşmez, sadece düşmeye yaklaşır.',
   cwQuote: 'Sen hiçbir zaman kırılmadın.',
-  cwPersonal: 'Bu yüzden kusurları tutuyorum. Onlar işin bana ait olduğunun tek kanıtı.',
+  cwPersonal: 'Kusurlarım var. İnsanız sonuçta. Her seferinde daha az hata yapmaya çalışıyorum.',
   sapereLine: 'Hiç tanışmadığım bir öğretmen bana her şeyi — kendimi de — sorgulamayı öğretti.',
   sapereSubEm: 'Sapere aude.',
   sapereSubRest: ' Cesaret ettim. Artık sormayı bırakamıyorum.',
   sapereCaption: 'Merli · bilmeye cesaret et',
   leapQuote: 'Herkes bana hikayemin nasıl olması gerektiğini söyleyip duruyor.',
-  leapNah: 'Yok ya. Ben kendi bildiğimi yapacağım.',
+  leapNah: 'Yok ya. Ben bildiğimi yapıcam.',
   speakQ: {
     words: ['Konuşmak', 'mı', 'iyi,', 'yoksa', 'ölmek', 'mi'],
     speak: 0,
@@ -479,17 +441,8 @@ const TR: Copy = {
   },
   speakAdmission: 'Böyle bir soruyu sorabilecek birinin olacağına inanmıyorum.',
   speakAnswer: 'Konuşmak daha iyi.',
-  speakReflection: 'Yıllarca diğerini seçtim. Bu sayfa, vermediğim cevaptır.',
-  workLine: 'On düzgün şey yerine sana birkaç gerçek şey göstermeyi tercih ederim.',
-  workFoot:
-    'Dahası yolda. Gerisi yukarıdaki bölümlerde yaşıyor — en dürüst portfolyo zaten o.',
-  nowHead: 'Şimdi',
-  nowLines: [
-    'Lunora üzerinde çalışıyorum',
-    'Qaraqan’ın «İkinci Addım»ını okuyorum',
-    'Her zaman dinlediğim playlist’i dinliyorum',
-  ],
-  nowPlaylistIndex: 2,
+  speakReflection: 'Yıllarca susmayı seçtim. Bu sayfa o zaman söyleyemediklerim.',
+  workLine: 'İlkinin koduna bakabilirsin. Diğeri üzerinde hâlâ çalışıyorum.',
   projects: [
     {
       title: 'Portfolio',
@@ -502,12 +455,6 @@ const TR: Copy = {
       kind: 'Mobil uygulama',
       stack: 'React Native · TypeScript · Supabase',
       blurb: 'Yakında.',
-    },
-    {
-      title: 'Bu site',
-      kind: 'Web',
-      stack: 'React · GSAP · elle yazılmış WebGL',
-      blurb: 'Gösteriş için değil — kalbime ilk defa “ben buyum” dedirten site: tamamen beni yansıtıyor.',
     },
   ],
   questionsHead: 'Bana sorulanlar',
@@ -532,13 +479,9 @@ const TR: Copy = {
       q: 'Şu anda ne öğreniyorsun?',
       a: 'Front-end’i düzgün öğreniyorum, AI ile çalışmayı ve vibe coding’i öğreniyorum — AI’ya gerçekten ilgi duyuyorum.',
     },
-    {
-      q: 'Eller meselesi ne?',
-      a: 'Bu, Michelangelo’nun «Adem’in Yaratılışı» eseridir. Tanrı ile Adem’in parmakları dokunmaya az kalır, ama dokunmaz. Bütün yaratılış o dokunmayan yerdedir.',
-    },
   ],
   questionsHint: 'sürükle ya da ← →',
-  contactLine: 'Bir şey söyle. Tanışmak bir cümleyle başlar.',
+  contactLine: 'Bir şeyler yaz. Böyle tanışırız işte.',
   nameLabel: 'İsim',
   emailLabel: 'E-posta',
   messageLabel: 'Mesaj',
@@ -571,8 +514,8 @@ const TR: Copy = {
     questionOf: '{total} sorudan {i}.: {q}',
     goToQuestion: '{i}. soruya git',
     signed: 'İmza: {name}',
-    handsReach: 'Soldan uzanan mermer el, işaret parmağı açık.',
-    handsOpen: 'Sağdan uzanan mermer el, işaret parmağı gevşek.',
+    handsReach: 'Sol üstten yazıya uzanan mermer el.',
+    handsOpen: 'Sağ alttan yazıya uzanan mermer el.',
     soundOff: 'Sesi kapat',
     soundOn: 'Sesi aç',
   },
@@ -580,7 +523,6 @@ const TR: Copy = {
     hero: 'Uvertür',
     leap: 'Sıçrayış',
     summer: 'Yaz',
-    hands: 'Eller',
     counterweight: 'Karşı ağırlık',
     sapere: 'Sapere aude',
     speak: 'Konuş ya da öl',

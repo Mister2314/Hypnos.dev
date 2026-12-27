@@ -8,7 +8,7 @@ import { useCopy } from '../lib/i18n'
  * ScrollHint — v32 başlanğıc bələdçisi.
  *
  * Pərdə qalxanda İLK SCROLL-DAN ƏVVƏL iki ox + izah görünür:
- *   • səs düyməsinin DƏQİQ altında: "musiqi açıqdır — dayandırmaq üçün bura bas"
+ *   • səs düyməsinin DƏQİQ altında: "Musiqini buradan açıb-bağla"
  *   • sağ fəsillərin DƏQİQ solunda: "birinə bas, birbaşa oraya atla"
  * Mövqe elementlərin REAL koordinatından ölçülür (mobil + desktop, resize-də
  * yenilənir). Vaxt limiti YOXDUR — istifadəçi scroll edənə qədər qalır,
@@ -16,7 +16,7 @@ import { useCopy } from '../lib/i18n'
  */
 const SESSION_KEY = 'khayal-hint-shown'
 /** gizləmə yalnız real istifadəçi hərəkətində (scroll auto-sürüşmə hesab deyil) */
-const HIDE_EVENTS = ['wheel', 'touchmove', 'keydown'] as const
+const HIDE_EVENTS = ['wheel', 'touchmove', 'keydown', 'click'] as const
 
 export default function ScrollHint() {
   const ref = useRef<HTMLDivElement>(null)
@@ -83,11 +83,8 @@ export default function ScrollHint() {
         const arrow = soundPop.querySelector<HTMLElement>('.hint-pop__arrow')
         if (arrow) arrow.style.left = `${Math.max(10, Math.min(cx - left - 5, popW - 20))}px`
       }
-      // nav-ın GÖRÜNƏN nöqtələrinə bağla — label-lar opacity 0 olsa da en tutur,
-      // `.chapter-nav` ölçüsü istifadəçinin gördüyündən enli olur
-      const dots = Array.from(document.querySelectorAll('.chapter-nav__dot')).map((d) => d.getBoundingClientRect())
-      if (dots.length && chPop) {
-        const mid = dots[Math.floor(dots.length / 2)]
+      const mid = document.querySelector('.chapter-nav__toggle')?.getBoundingClientRect()
+      if (mid && chPop) {
         const popH = chPop.offsetHeight
         let top = mid.top + mid.height / 2 - popH / 2
         top = Math.max(10, Math.min(top, window.innerHeight - popH - 10))
@@ -114,7 +111,7 @@ export default function ScrollHint() {
     }
 
     let gone = false
-    // gizləmə YALNIZ istifadəçi hərəkətində: wheel / touchmove / keydown.
+    // gizləmə YALNIZ istifadəçi hərəkətində: wheel / touchmove / keydown / click.
     // Qeyd: 'scroll' hadisəsinə qulaq asmırıq — dil dəyişimində (key={lang}
     // remount → ScrollTrigger.refresh) səhifə öz-özünə yerdəyişir və scroll
     // hadisəsi yaradır; bu, hint-i səhvən öldürürdü.
@@ -143,7 +140,7 @@ export default function ScrollHint() {
       }
       window.removeEventListener('resize', place)
     }
-  }, [on])
+  }, [on, copy])
 
   if (!on) return null
 
@@ -156,12 +153,6 @@ export default function ScrollHint() {
       </div>
       <div className="hint-pop hint-pop--chapters" aria-hidden="true">
         <span className="hint-pop__arrow hint-pop__arrow--right" />
-        <span className="hint-pop__glyph">
-          <i />
-          <i />
-          <i />
-          <b>›</b>
-        </span>
         {copy.hintChapters}
       </div>
     </div>

@@ -7,6 +7,7 @@ const listeners = new Set<Listener>()
 let framesFraction = 0
 let fontsReady = false
 let done = false
+const requiredAssets = new Map<string, number>([['summer-orchard', 0], ['music', 0], ['summer-hands', 0]])
 
 // v9: pərdə ALL seqsiyaların kadr baytları yüklənəndə qalxır — hər seqsiya
 // mount-da qeydiyyatdan keçir, öz yüklənmə fraksiyasını bildirir, pərdə
@@ -21,7 +22,22 @@ function emit(): void {
 
 function compute(): number {
   if (done) return 1
-  return framesFraction * 0.7 + (fontsReady ? 0.3 : 0)
+  let assetFraction = 0
+  for (const fraction of requiredAssets.values()) assetFraction += fraction
+  if (requiredAssets.size) assetFraction /= requiredAssets.size
+  return framesFraction * 0.8 + (fontsReady ? 0.04 : 0) + assetFraction * 0.16
+}
+
+// Yükləmə dayansa belə, göstərici ən çox altı faiz bəndi irəli gedir.
+export function displayProgress(real: number, idleMs: number): number {
+  if (real >= 1) return 1
+  return Math.min(0.99, real + 0.06 * (1 - Math.exp(-idleMs / 3500)))
+}
+
+export function markAssetReady(name: string): void {
+  if (!requiredAssets.has(name) || requiredAssets.get(name) === 1) return
+  requiredAssets.set(name, 1)
+  emit()
 }
 
 export function registerSequence(): number {

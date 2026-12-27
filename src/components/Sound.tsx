@@ -1,145 +1,117 @@
-/**
- * Sound — fon musiqisi + səs düyməsi.
- *
- * ⚠️ Brauzerlər SƏSSİZ OLMAYAN autoplay-ı bloklayır. Ona görə iki addımlı yol:
- *   1. Pərdə qalxanda pleyer başlamağa ÇALIŞIR.
- *   2. Bloklansa — ilk real hərəkətdə (klik / toxunuş / düymə) başlayır.
- * Düymə həmişə vəziyyəti göstərir, seçim `localStorage`-da qalır.
- */
 import { useEffect, useRef, useState } from 'react'
 import { SITE } from '../lib/site'
-import { isLoaderDone, onLoaderProgress } from '../lib/loader'
+import { isLoaderDone, markAssetReady, onLoaderProgress } from '../lib/loader'
 import { useCopy } from '../lib/i18n'
-
-const BASE = import.meta.env.BASE_URL
-const TARGET_VOL = 0.34
-const KEY = 'khayal-sound'
 
 export default function Sound() {
   const copy = useCopy()
-  const elRef = useRef<HTMLAudioElement | null>(null)
-  const fadeRef = useRef<(to: number) => void>(() => {})
-  const ensureSrcRef = useRef<() => void>(() => {})
-  const onRef = useRef(true)
-  // v30: autoplay bloklandıqda düymə nəbz edir — istifadəçi bilir ki,
-  // bir dəyməklə musiqi başlayacaq (əks halda "səs niyə yoxdur?" itirilir)
+  const toggleRef = useRef(() => {})
+  const [on, setOn] = useState(false)
   const [blocked, setBlocked] = useState(false)
-  const [on, setOn] = useState(() => {
-    try {
-      return localStorage.getItem(KEY) !== 'off'
-    } catch {
-      return true
-    }
-  })
-  onRef.current = on
 
   useEffect(() => {
-    // v28: fayl DƏRHAL yüklənmir — 5.6 MB audio pərdə arxasındaki 36 MB kadrla
-    // eyni zolaqda yarışırdı. `src` yalnız başlamaq lazım olanda qoyulur.
-    const el = new Audio()
-    el.loop = true
-    el.preload = 'none'
-    el.volume = 0
-    elRef.current = el
+    const audio = new Audio()
+    audio.muted = true
+    audio.loop = true
+    audio.volume = 0.34
+    audio.preload = 'auto'
+    const controller = new AbortController()
+    const { signal } = controller
+    let wanted = true
+    let url = ''
+    let pending = false
+    const src = import.meta.env.BASE_URL + SITE.track.src
 
-    let raf = 0
-    let armed = false
-    fadeRef.current = (to: number) => {
-      cancelAnimationFrame(raf)
-      const step = () => {
-        const d = to - el.volume
-        if (Math.abs(d) < 0.008) {
-          el.volume = to
-          return
-        }
-        el.volume = Math.max(0, Math.min(1, el.volume + d * 0.045))
-        raf = requestAnimationFrame(step)
+    // Fetch the complete track even on browsers that ignore preload on mobile.
+    const prepare = async () => {
+      try {
+        const response = await fetch(src, { signal })
+        if (!response.ok) throw new Error(String(response.status))
+        const blob = await response.blob()
+        if (signal.aborted || audio.src) return
+        url = URL.createObjectURL(blob)
+        audio.src = url
+      } catch {
+        if (signal.aborted || audio.src) return
+        audio.oncanplaythrough = () => markAssetReady('music')
+        audio.src = src
+        audio.load()
+        return
       }
-      step()
+      audio.load()
+      markAssetReady('music')
     }
+    void prepare()
 
-    const ensureSrc = () => {
-      if (el.src) return
-      el.src = BASE + SITE.track.src
-      el.load()
+    audio.onplaying = () => {
+      if (audio.muted || audio.paused) return
+      setOn(true)
+      setBlocked(false)
     }
-    ensureSrcRef.current = ensureSrc
+    audio.onpause = () => { if (audio.paused) setOn(false) }
 
-    const start = () => {
-      if (!onRef.current || armed) return
-      ensureSrc()
-      el.play()
-        .then(() => {
-          setBlocked(false)
-          fadeRef.current(TARGET_VOL)
-        })
-        .catch(() => {
-          // autoplay bloklandı — ilk real hərəkəti gözlə (bir dəfə).
-          // pointerdown/keydown/touchend/click — hər platformadan biri tutur
+    const start = async () => {
+      if (!wanted || !isLoaderDone() || pending || !audio.paused) return
+      if (!audio.src) audio.src = src
+      pending = true
+      try {
+        await audio.play()
+      } catch {
+        if (!signal.aborted && wanted) {
+          setOn(false)
           setBlocked(true)
-          armed = true
-          const kick = () => {
-            armed = false
-            for (const ev of ['pointerdown', 'keydown', 'touchend', 'click'] as const) {
-              window.removeEventListener(ev, kick)
-            }
-            start()
-          }
-          for (const ev of ['pointerdown', 'keydown', 'touchend', 'click'] as const) {
-            window.addEventListener(ev, kick, { once: true })
-          }
-        })
-    }
-
-    if (isLoaderDone()) start()
-    else {
-      const off = onLoaderProgress((pct) => {
-        if (pct >= 1) {
-          off()
-          start()
         }
-      })
+      } finally {
+        pending = false
+      }
     }
-
+    let warming = false
+    let revealed = false
+    const off = onLoaderProgress(pct => {
+      if (revealed) return
+      if (isLoaderDone()) {
+        revealed = true
+        audio.pause()
+        if (audio.readyState >= 1) audio.currentTime = 0
+        audio.muted = false
+        void start()
+      } else if (pct >= 1 && !warming && audio.src) {
+        // Warm the decoder during the curtain fade. Muted playback grants no permission.
+        warming = true
+        void audio.play().catch(() => { /* Try again after reveal. */ })
+      }
+    })
+    const retry = (event: Event) => {
+      if (!event.isTrusted) return
+      if (event.target instanceof Element && event.target.closest('.sound-btn')) return
+      void start()
+    }
+    for (const event of ['click', 'touchend', 'keydown']) {
+      window.addEventListener(event, retry, { signal, passive: true })
+    }
+    toggleRef.current = () => {
+      if (!revealed) return
+      wanted = audio.paused
+      if (wanted) void start()
+      else audio.pause()
+    }
     return () => {
-      cancelAnimationFrame(raf)
-      el.pause()
-      el.removeAttribute('src')
+      off()
+      controller.abort()
+      audio.onplaying = audio.onpause = audio.oncanplaythrough = null
+      audio.pause()
+      audio.removeAttribute('src')
+      if (url) URL.revokeObjectURL(url)
     }
   }, [])
-
-  const toggle = () => {
-    const next = !on
-    setOn(next)
-    try {
-      localStorage.setItem(KEY, next ? 'on' : 'off')
-    } catch {
-      /* storage bloklanıb — sessiya daxilində yenə də işləyir */
-    }
-    const el = elRef.current
-    if (!el) return
-    if (next) {
-      ensureSrcRef.current()
-      el.play()
-        .then(() => fadeRef.current(TARGET_VOL))
-        .catch(() => {
-          /* hərəkət olmadan mümkün deyil — istifadəçi yenə basacaq */
-        })
-    } else {
-      fadeRef.current(0)
-      window.setTimeout(() => {
-        if (!onRef.current) el.pause()
-      }, 420)
-    }
-  }
 
   return (
     <button
       type="button"
       className="sound-btn"
-      onClick={toggle}
+      onClick={() => toggleRef.current()}
       aria-pressed={on}
-      data-blocked={blocked && on ? '1' : '0'}
+      data-blocked={blocked ? '1' : '0'}
       aria-label={on ? copy.a11y.soundOff : copy.a11y.soundOn}
       title={SITE.track.title}
     >

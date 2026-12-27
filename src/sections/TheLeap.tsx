@@ -25,7 +25,6 @@ export default function TheLeap() {
         // kadro onu mərkəzə alır (şəkilə özüm baxıb təyin etdim)
         focusXMobile: 0.72,
         ease: 0.07,
-        trackProgress: true,
       }),
     [],
   )

@@ -14,7 +14,7 @@ import react from '@vitejs/plugin-react'
  */
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; " +
-  "img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+  "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; base-uri 'self'; form-action 'self'"
 
 function cspMeta(): Plugin {
   return {

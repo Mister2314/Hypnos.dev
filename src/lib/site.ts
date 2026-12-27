@@ -7,8 +7,6 @@ export const SITE = {
   github: 'https://github.com/Mister2314',
   linkedin: 'https://www.linkedin.com/in/x%C9%99yal-h%C3%BCseynli-3487b91ba/',
   cv: '',
-  /** "həmişə dinlədiyim playlist" — boşdur; dolduqda sətir **link** olur, basan kimi açılır */
-  playlist: '',
   /** fon musiqisi — yol nisbidir (BASE_URL ilə birləşir), Safari üçün MP3 */
   track: {
     src: 'audio/futile-devices.mp3',
@@ -16,16 +14,16 @@ export const SITE = {
   },
 } as const
 
-export type Social = { label: string; href: string; primary?: boolean }
+export type Social = { label: string; href: string; detail: string }
 
 export function links(): Social[] {
   const out: Social[] = []
-  if (SITE.instagram) out.push({ label: 'Instagram', href: SITE.instagram, primary: true })
-  if (SITE.threads) out.push({ label: 'Threads', href: SITE.threads, primary: true })
-  if (SITE.email) out.push({ label: 'Email', href: `mailto:${SITE.email}`, primary: true })
-  if (SITE.github) out.push({ label: 'GitHub', href: SITE.github })
-  if (SITE.linkedin) out.push({ label: 'LinkedIn', href: SITE.linkedin })
-  if (SITE.cv) out.push({ label: 'CV', href: SITE.cv })
+  if (SITE.instagram) out.push({ label: 'Instagram', href: SITE.instagram, detail: '@hypnos.dev' })
+  if (SITE.threads) out.push({ label: 'Threads', href: SITE.threads, detail: '@hypnos.dev' })
+  if (SITE.github) out.push({ label: 'GitHub', href: SITE.github, detail: 'Mister2314' })
+  if (SITE.linkedin) out.push({ label: 'LinkedIn', href: SITE.linkedin, detail: SITE.name })
+  if (SITE.cv) out.push({ label: 'CV', href: SITE.cv, detail: SITE.name })
+  if (SITE.email) out.push({ label: 'Email', href: `mailto:${SITE.email}`, detail: SITE.email })
   return out
 }
 
@@ -46,13 +44,6 @@ export const PROJECTS = [
     year: '2026',
     kind: 'Mobile app',
     stack: 'React Native · TypeScript · Supabase',
-    href: '',
-  },
-  {
-    title: 'This site',
-    year: '2026',
-    kind: 'Web',
-    stack: 'React · GSAP · hand-written WebGL',
     href: '',
   },
 ] as const
