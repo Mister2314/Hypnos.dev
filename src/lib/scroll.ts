@@ -24,16 +24,15 @@ export const WORLDS: World[] = [
 
   { id: 'leap', n: '01', title: 'The Leap', bg: '#0a0e1e', text: '#fbfbfc', accent: '#00fcfd' },
   { id: 'summer', n: '02', title: 'Summer', bg: '#30312d', text: '#f1f1ea', accent: '#ffc2ae' },
-  { id: 'speak', n: '03', title: 'Speak or die', bg: '#0c1512', text: '#f1f1ea', accent: '#b08d57' },
+  { id: 'speak', n: '03', title: 'Speak or die', bg: '#0c1512', text: '#f1f1ea', accent: '#ffce91' },
 
-  { id: 'hands', n: '04', title: 'The Hands', bg: '#12100c', text: '#fffce1', accent: '#e0c9a6' },
-  { id: 'counterweight', n: '05', title: 'The Counterweight', bg: '#0f0a16', text: '#fffce1', accent: '#cfa9e8' },
-  { id: 'sapere', n: '06', title: 'Sapere aude', bg: '#0e100f', text: '#fffce1', accent: '#b08d57' },
+  { id: 'counterweight', n: '04', title: 'The Counterweight', bg: '#0f0a16', text: '#fffce1', accent: '#cfa9e8' },
+  { id: 'sapere', n: '05', title: 'Sapere aude', bg: '#0e100f', text: '#fffce1', accent: '#b08d57' },
 
-  { id: 'work', n: '07', title: 'Work', bg: '#14150f', text: '#fffce1', accent: '#b08d57' },
-  { id: 'questions', n: '08', title: 'Questions', bg: '#101210', text: '#fffce1', accent: '#b08d57' },
-  { id: 'contact', n: '09', title: 'Contact', bg: '#0b0c0b', text: '#fffce1', accent: '#b08d57' },
-  { id: 'signature', n: '10', title: 'Signature', bg: '#0e100f', text: '#fffce1', accent: '#b08d57' },
+  { id: 'work', n: '06', title: 'Work', bg: '#14150f', text: '#fffce1', accent: '#b08d57' },
+  { id: 'questions', n: '07', title: 'Questions', bg: '#101210', text: '#fffce1', accent: '#b08d57' },
+  { id: 'contact', n: '08', title: 'Contact', bg: '#0b0c0b', text: '#fffce1', accent: '#b08d57' },
+  { id: 'signature', n: '09', title: 'Signature', bg: '#0e100f', text: '#fffce1', accent: '#b08d57' },
 ]
 
 type ColorKey = 'bg' | 'text' | 'accent'
@@ -47,7 +46,8 @@ const VARS: [ColorKey, string][] = [
 export function applyWorld(a: World, b: World, t: number): void {
   const root = document.documentElement.style
   for (const [key, cssVar] of VARS) {
-    root.setProperty(cssVar, String(gsap.utils.interpolate(a[key], b[key], t)))
+    const color = a[key] === b[key] ? a[key] : String(gsap.utils.interpolate(a[key], b[key], t))
+    if (root.getPropertyValue(cssVar) !== color) root.setProperty(cssVar, color)
   }
 }
 

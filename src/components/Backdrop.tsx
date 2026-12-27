@@ -36,14 +36,19 @@ export default function Backdrop() {
       return idx
     }
 
+    let solidWorld = -1
     const update = (y: number) => {
       if (!starts.length) return
       const idx = indexAt(y)
 
-      if (prefersReducedMotion) {
-        setWorld(WORLDS[idx])
+      // Inside a long scene the palette is constant. Avoid writing three
+      // inherited custom properties on every frame of the scroll.
+      if (prefersReducedMotion || idx === starts.length - 1 || y < starts[idx + 1] - vh) {
+        if (solidWorld !== idx) setWorld(WORLDS[idx])
+        solidWorld = idx
         return
       }
+      solidWorld = -1
 
       // v33: keçid zonası DÜZGÜN hesablanır. Köhnə formul t-dir-i yalnız
       // world-a DAXİL olanda göstərirdi — amma qarışma zonası world-un
@@ -52,20 +57,8 @@ export default function Backdrop() {
       // (leap→summer: mavi→şaftalı birdən). İndi: y mövcud world-un
       // ərazisindədirsə və NÖVBƏTİ world-un qarışma zonasına giribsə,
       // mövcud→növbəti arası interpolasiya edilir.
-      if (idx === 0 && starts[1] === undefined) {
-        applyWorld(WORLDS[0], WORLDS[0], 0)
-        return
-      }
-
-      for (let i = idx + 1; i < starts.length; i++) {
-        if (y >= starts[i] - vh) {
-          const t = gsap.utils.clamp(0, 1, (y - (starts[i] - vh)) / Math.max(1, vh))
-          applyWorld(WORLDS[idx], WORLDS[i], t)
-          return
-        }
-      }
-
-      applyWorld(WORLDS[idx], WORLDS[idx], 0)
+      const t = gsap.utils.clamp(0, 1, (y - (starts[idx + 1] - vh)) / Math.max(1, vh))
+      applyWorld(WORLDS[idx], WORLDS[idx + 1], t)
     }
 
     measure()

@@ -1,13 +1,13 @@
 import { useRef } from 'react'
 import Line from '../components/Line'
-import { PROJECTS, SITE, links } from '../lib/site'
+import SocialLinks from '../components/SocialLinks'
+import { PROJECTS, SITE } from '../lib/site'
 import { eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
 
 export default function Signature() {
   const ref = useRef<HTMLElement>(null)
   const copy = useCopy()
-  const socials = links()
 
   useGSAP(
     () => {
@@ -15,7 +15,7 @@ export default function Signature() {
 
       if (prefersReducedMotion) {
         gsap.set(
-          q('.signature__close .rv, .socials li, .signature__work li, .signature__title'),
+          q('.signature__close .rv, .signature__work li, .signature__title'),
           { opacity: 1, y: 0, yPercent: 0 },
         )
         return
@@ -31,22 +31,13 @@ export default function Signature() {
         scrollTrigger: { trigger: q('.signature__close')[0], start: 'top 82%' },
       })
 
-      gsap.from(q('.socials li'), {
-        y: 26,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.09,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: q('.socials')[0], start: 'top 88%' },
-      })
-
-      gsap.from(q('.signature__work li'), {
+      gsap.from(q('.signature__social li, .signature__work li'), {
         y: 20,
         opacity: 0,
         duration: 0.7,
         stagger: 0.08,
         ease: 'power3.out',
-        scrollTrigger: { trigger: q('.signature__work')[0], start: 'top 92%' },
+        scrollTrigger: { trigger: q('.signature__social')[0], start: 'top 92%' },
       })
 
       gsap.from(q('.signature__rule'), {
@@ -81,15 +72,7 @@ export default function Signature() {
 
       <Line tag="h2" className="signature__close" text={copy.signatureClose} />
 
-      <ul className="socials">
-        {socials.map((s) => (
-          <li key={s.label}>
-            <a href={s.href} target="_blank" rel="noreferrer noopener">
-              {s.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <SocialLinks signature />
 
       <ul className="signature__work">
         {PROJECTS.map((p) => (
@@ -99,7 +82,7 @@ export default function Signature() {
                 {p.title}
               </a>
             ) : (
-              <span>{p.title}</span>
+              <span>{p.title} · {copy.projects.find(project => project.title === p.title)?.blurb}</span>
             )}
           </li>
         ))}

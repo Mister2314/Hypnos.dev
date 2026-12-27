@@ -7,7 +7,9 @@ import { sizeCanvas } from './webgl'
 
 const BASE = import.meta.env.BASE_URL
 
-const PARALLEL = 8
+type Pack = { file: string; start: number; sizes: number[] }
+type Manifest = { n: number; mobile?: { dir: string; packs: Pack[] } }
+const manifests = new Map<string, Manifest>()
 
 // v14: blob keşi — dil dəyişimi remount-da kadrlar ŞƏBƏKƏDƏN yenidən
 // yüklənmir (keşdən dərhal dekod → video 1-2 kadrda bərpa olunur).
@@ -16,6 +18,17 @@ const blobCache = new Map<string, Blob>()
 // v15: uçuşda olan fetch-lərin keşi — sürətli ikiqat dil dəyişimində
 // eyni URL iki dəfə çəkilmir (bugbot tapıntı 4)
 const inflight = new Map<string, Promise<Blob>>()
+
+function fetchBlob(url: string): Promise<Blob> {
+  const existing = inflight.get(url)
+  if (existing) return existing
+  const request = fetch(url).then(response => {
+    if (!response.ok) throw new Error(String(response.status))
+    return response.blob()
+  }).finally(() => inflight.delete(url))
+  inflight.set(url, request)
+  return request
+}
 
 export type SequenceSpec = {
   canvas: HTMLCanvasElement
@@ -34,8 +47,6 @@ export type SequenceSpec = {
 
   /** yalnız dar (mobil) görünüş üçün kadro mərkəzi — üzlərin kəsilməməsi üçün */
   focusXMobile?: number
-
-  trackProgress?: boolean
 }
 
 export function mountSequence(spec: SequenceSpec): () => void {
@@ -47,6 +58,7 @@ export function mountSequence(spec: SequenceSpec): () => void {
     return () => {}
   }
 
+  let alive = true
   const dir = pickTierDir(highDir, lowDir)
   const progressRef = { v: 0 }
   // mobil: AHEAD 14 — smoothluq prioritetidir (v16), dekod pəncərəsi geniş
@@ -77,33 +89,36 @@ export function mountSequence(spec: SequenceSpec): () => void {
 
   const bitmaps = new Map<number, ImageBitmap>()
   const bitmapWip = new Set<number>()
-  let decodedCount = 0
+  const failed = new Set<number>()
   let loadedCount = 0
+  let firstPaintReady = false
 
   // loader pərdəsi üçün real progress: seqsiyanın yüklənmiş kadr payı
-  let bootTimer: ReturnType<typeof setInterval> | null = null
   const reportProgress = () => {
     if (!n) return
-    setSequenceFraction(seqId, loadedCount / n)
+    setSequenceFraction(seqId, (loadedCount + Number(firstPaintReady)) / (n + 1))
   }
 
   let n = 0
-  let contig = 0
   let idx = 0
 
+  let lastFrame = -1
   let painted = false
   const draw = () => {
-    const target = Math.min(idx, Math.max(0, contig - 1))
+    const target = idx
 
     // ən yaxın hazır bitmap — HƏR İKİ istiqamətdə: yuxarı scroll-da da video
     // davam edir (əvvəl axtarış yalnız geriyə idi → geri gələndə posterə düşürdü)
     let bmp: ImageBitmap | null = null
     let best = Infinity
+    let frame = -1
     for (const [k, b] of bitmaps) {
       const d = Math.abs(k - target)
       if (d < best) {
         best = d
         bmp = b
+        frame = k
+        if (d === 0) break
       }
     }
     if (!bmp) {
@@ -116,7 +131,8 @@ export function mountSequence(spec: SequenceSpec): () => void {
       }
       return
     }
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    if (painted && lastFrame === frame) return
+    lastFrame = frame
     cover(bmp)
     painted = true
   }
@@ -128,40 +144,39 @@ export function mountSequence(spec: SequenceSpec): () => void {
     }
   }
 
-  const bumpContig = () => {
-    while (contig < n && blobs[contig]) contig++
-  }
+  const decodeOrder = [0, 1, -1, 2, -2, ...Array.from({ length: AHEAD - 1 }, (_, i) => i + 3)]
 
-  let bitmapBudget = 0
+  // Prioritize the visible frame. Limit actual outstanding decodes, including
+  // those started by earlier calls, and preserve direction on completion.
   let prevCenter = 0
+  let direction = 1
   const pumpBitmaps = (center: number) => {
-    // dekod pəncərəsi hərəkət istiqamətinə açıqdır: aşağı gedəndə irəli,
-    // yuxarı qayıtda geriyə — hər iki istiqamətdə video hazırdır
-    const forward = center >= prevCenter
+    if (!running || !alive || (center === 0 && painted && lastFrame === 0)) return
+    if (center !== prevCenter) direction = Math.sign(center - prevCenter)
     prevCenter = center
-    bitmapBudget = isNarrow() ? 2 : 3
-    const lo = forward ? Math.max(0, center - 2) : Math.max(0, center - 1 - AHEAD)
-    const hi = forward ? Math.min(n - 1, center + 1 + AHEAD) : Math.min(n - 1, center + 2)
-    for (let i = lo; i <= hi && bitmapBudget > 0; i++) {
-      if (bitmaps.has(i) || bitmapWip.has(i) || !blobs[i]) continue
+    // A neighbouring scene only needs its edge frame while the camera
+    // is stationary. Grow the decode window when playback actually starts.
+    const atEdge = center === 0 || center === n - 1
+    const limit = atEdge ? 1 : isNarrow() ? 2 : 3
+    for (const delta of decodeOrder) {
+      if (bitmapWip.size >= limit || (atEdge && Math.abs(delta) > 2)) break
+      const i = center + direction * delta
+      const blob = blobs[i]
+      if (!blob || bitmaps.has(i) || bitmapWip.has(i) || failed.has(i)) continue
       bitmapWip.add(i)
-      bitmapBudget--
-      createImageBitmap(blobs[i]!)
-        .then((bm) => {
-          if (!running) {
-            // dekod bitdi, amma fəsil artıq ekrandan çıxdı — dərhal burax
+      createImageBitmap(blob)
+        .then(bm => {
+          if (!alive || !running || Math.abs(i - idx) > AHEAD + 3) {
             bm.close()
-            bitmapWip.delete(i)
             return
           }
           bitmaps.set(i, bm)
-          bitmapWip.delete(i)
-          decodedCount++
-          reportProgress()
           if (i === idx) draw()
         })
-        .catch(() => {
+        .catch(() => failed.add(i))
+        .finally(() => {
           bitmapWip.delete(i)
+          pumpBitmaps(idx)
         })
     }
 
@@ -175,96 +190,109 @@ export function mountSequence(spec: SequenceSpec): () => void {
     }
   }
 
-  // v15: chunk zənciri ASİNXRONDUR — `loadChunk` özünü çağırır, amma `await`-
-  // dən SONRA, yəni çağırış yığını böyümür. Səbəb: keşlənmiş kadr settle()-i
-  // SINXRON çağırırdı → növbəti chunk for-loop içində rekursiv başlayır →
-  // dil dəyişimi (hamısı keşli) eksponensial yenidən gəzinti ilə əsas
-  // thread-i KİLİDLƏYİRDİ ("sayt çökur"). Promise.all + await — keşli kadrlar
-  // mikrotask-da həll olunur.
-  const loadFrame = async (i: number): Promise<void> => {
-    const url = `${BASE}${dir}/s_${String(i + 1).padStart(3, '0')}.webp`
-    let b = blobCache.get(url)
-    if (!b) {
-      try {
-        let p = inflight.get(url)
-        if (!p) {
-          p = fetch(url)
-            .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-            .then((blob) => {
-              blobCache.set(url, blob)
-              inflight.delete(url)
-              return blob
-            })
-            .catch((err) => {
-              inflight.delete(url)
-              throw err
-            })
-          inflight.set(url, p)
+  const frameUrl = (i: number) => BASE + dir + '/s_' + String(i + 1).padStart(3, '0') + '.webp'
+  const accept = (i: number, blob: Blob) => {
+    if (!alive || blobs[i]) return
+    blobs[i] = blob
+    blobCache.set(frameUrl(i), blob)
+    loadedCount++
+    // Prime the actual canvas, not just the network cache. On first entry
+    // no shader upload or burst of lookahead decodes is needed at the seam.
+    if (i === 0) {
+      bitmapWip.add(0)
+      createImageBitmap(blob).then(bm => {
+        try {
+          if (alive && idx === 0 && !painted) {
+            cover(bm)
+            lastFrame = 0
+            painted = true
+          }
+        } finally {
+          bm.close()
         }
-        b = await p
-      } catch {
-        /* səhv kadr pərdəni bloklamır — draw() poster fallback-ına düşür */
+      }).catch(() => { /* keep the poster and let the decoder retry */ })
+        .finally(() => {
+          bitmapWip.delete(0)
+          if (!alive) return
+          firstPaintReady = true
+          reportProgress()
+          pumpBitmaps(idx)
+        })
+    }
+  }
+
+  const loadFrame = async (i: number, attempt = 0): Promise<void> => {
+    if (!alive) return
+    const url = frameUrl(i)
+    const b = blobCache.get(url) ?? await fetchBlob(url).catch(() => null)
+    if (!alive) return
+    if (!b) {
+      if (attempt < 2) window.setTimeout(() => {
+        if (alive) void loadFrame(i, attempt + 1)
+      }, 500 * (attempt + 1))
+      return
+    }
+    accept(i, b)
+    reportProgress()
+    if (Math.abs(idx - i) <= AHEAD + 1) pumpBitmaps(idx)
+  }
+
+  const loadPack = async ({ file, start, sizes }: Pack) => {
+    const cached = sizes.map((_, j) => blobCache.get(frameUrl(start + j)))
+    if (cached.every(blob => !!blob)) {
+      cached.forEach((blob, j) => accept(start + j, blob!))
+    } else {
+      const data = await fetchBlob(BASE + dir + '/' + file).catch(() => null)
+      if (!alive) return
+      if (!data || data.size !== sizes.reduce((sum, size) => sum + size, 0)) {
+        await Promise.all(sizes.map((_, j) => loadFrame(start + j)))
+        return
+      }
+      let offset = 0
+      sizes.forEach((size, j) => {
+        accept(start + j, data.slice(offset, offset + size, 'image/webp'))
+        offset += size
+      })
+    }
+    reportProgress()
+    pumpBitmaps(idx)
+  }
+
+  const download = async (manifest: Manifest) => {
+    const packs = manifest.mobile?.dir === dir ? manifest.mobile.packs : undefined
+    let next = 0
+    // Each worker yields even on cache hits. Slow responses don't block the next group.
+    const worker = async () => {
+      while (alive && next < (packs?.length ?? n)) {
+        const i = next++
+        if (packs) await loadPack(packs[i])
+        else await loadFrame(i)
       }
     }
-    if (b) blobs[i] = b
-    loadedCount++
-    reportProgress()
-    bumpContig()
+    await Promise.all(Array.from({ length: packs ? 2 : 8 }, worker))
   }
 
-  const loadChunk = async (from: number): Promise<void> => {
-    const end = Math.min(n, from + PARALLEL)
-    const batch: Promise<void>[] = []
-    for (let i = from; i < end; i++) batch.push(loadFrame(i))
-    await Promise.all(batch)
-    if (end < n) await loadChunk(end)
-  }
-
-  let downloadStarted = false
-  // v15 (bugbot tapıntı 1): unmount-dan SONRA gecikmiş manifest retry-isi
-  // işə düşsə, yaradılan bootTimer heç kim təmizləmədiyi üçün əbədi
-  // dekod pompası olur — alive bayrağı bütün asinxron davamları kəsir.
-  let alive = true
-  const startDownload = (attempt = 0) => {
-    if (attempt === 0) {
-      if (downloadStarted) return
-      downloadStarted = true
-    }
+  const startDownload = async (attempt = 0) => {
     if (!alive) return
-    fetch(`${BASE}${highDir.split('/')[0]}/manifest.json`)
-      .then((r) => {
-        if (!r.ok) throw new Error(String(r.status))
-        return r.json()
-      })
-      .then((m: { n: number }) => {
-        if (!alive) return
-        n = m.n
-        blobs.length = n
-        loadChunk(0)
-
-        // loader-gated fəsil (leap): pərdə açılmamışdan əvvəl scroll pompası
-        // işləmir — ilk dekod pəncərəsini müstəqil pompala
-        if (spec.trackProgress && !prefersReducedMotion) {
-          bootTimer = setInterval(() => {
-            if (!alive) {
-              clearInterval(bootTimer!)
-              bootTimer = null
-              return
-            }
-            pumpBitmaps(0)
-            if (decodedCount >= AHEAD + 2 && bootTimer) {
-              clearInterval(bootTimer)
-              bootTimer = null
-            }
-          }, 90)
-        }
-      })
-      .catch(() => {
-        // keçici şəbəkə xətası: poster fallback var, 2 dəfəyə qədər yenidən cəhd
-        if (attempt < 2 && alive) setTimeout(() => startDownload(attempt + 1), 1200 * (attempt + 1))
-        else if (alive) setSequenceFraction(seqId, 1)
-      })
+    const url = BASE + highDir.split('/')[0] + '/manifest.json'
+    try {
+      let manifest = manifests.get(url)
+      if (!manifest) {
+        const response = await fetch(url)
+        if (!response.ok) throw new Error(String(response.status))
+        manifest = await response.json() as Manifest
+        manifests.set(url, manifest)
+      }
+      if (!alive) return
+      n = manifest.n
+      blobs.length = n
+      idx = Math.round(progressRef.v * (n - 1))
+      await download(manifest)
+    } catch {
+      if (attempt < 2 && alive) setTimeout(() => startDownload(attempt + 1), 1200 * (attempt + 1))
+    }
   }
+
   // v9/v16: bütün seqsiyalar mount-da DƏRHAL yüklənməyə başlayır — İSTƏR
   // desktop, İSTƏR mobil. v14-dəki mobil gecikmə "video donur, scroll gedir"
   // şikayətinə səbəb oldu (TikTok-dan təsdiq) — smoothluq data qənaətindən
@@ -278,7 +306,7 @@ export function mountSequence(spec: SequenceSpec): () => void {
   }
 
   poster.onload = () => {
-    if (contig === 0) draw()
+    if (!painted) draw()
   }
 
   resize()
@@ -294,16 +322,37 @@ export function mountSequence(spec: SequenceSpec): () => void {
   })
 
   let running = false
+  let tickerAttached = false
+  let smooth = st.progress
+  progressRef.v = st.progress
+  let tick: (() => void) | null = null
   const io = new IntersectionObserver(
     ([entry]) => {
-      running = entry.isIntersecting
+      const nextRunning = entry.isIntersecting
+      if (running === nextRunning) return
+      running = nextRunning
       if (!running) {
         // v13: fəsil ekrandan çıxdı — dekod edilmiş bitmaps BURAXILIR (bloblar
         // qalır). RAM yalnız görünən seqsiyalarla miqyaslanır; geri girişdə
         // lokal bloblardan 1-2 tick-ə yenidən dekod olunur (smoothluq eyni).
         for (const bm of bitmaps.values()) bm.close()
         bitmaps.clear()
-        bitmapWip.clear()
+        if (tick && tickerAttached) {
+          gsap.ticker.remove(tick)
+          tickerAttached = false
+        }
+      } else if (!prefersReducedMotion) {
+        // Resume at the current scrub position instead of replaying stale frames.
+        smooth = st.progress
+        progressRef.v = st.progress
+        idx = Math.round(smooth * Math.max(1, n - 1))
+        direction = idx > n / 2 ? -1 : 1
+        prevCenter = idx
+        if (tick && !tickerAttached) {
+          gsap.ticker.add(tick)
+          tickerAttached = true
+        }
+        pumpBitmaps(idx)
       }
     },
     { rootMargin: '25% 0px' },
@@ -313,14 +362,10 @@ export function mountSequence(spec: SequenceSpec): () => void {
   // v14: remount (dil dəyişimi) səhifənin MÖVCUD mövqeyində baş verir —
   // smooth hazırki scrub progressindən başlayır ki, video birinci kadrdan
   // oynayıb "geri qayıtmağa çalışmasın" (onun orijinal şikayəti)
-  let smooth = st.progress
-  progressRef.v = st.progress
-  let tick: (() => void) | null = null
-
   const cleanup = () => {
     alive = false
-    if (tick) gsap.ticker.remove(tick)
-    if (bootTimer) clearInterval(bootTimer)
+    if (tick && tickerAttached) gsap.ticker.remove(tick)
+    tickerAttached = false
     window.removeEventListener('resize', resize)
     io.disconnect()
     st.kill()
@@ -342,11 +387,12 @@ export function mountSequence(spec: SequenceSpec): () => void {
       idx = next
       pumpBitmaps(idx)
       draw()
-    } else {
-      pumpBitmaps(idx)
     }
   }
-  gsap.ticker.add(tick)
+  if (running) {
+    gsap.ticker.add(tick)
+    tickerAttached = true
+  }
 
   return cleanup
 }

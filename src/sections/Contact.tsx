@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import Line from '../components/Line'
-import { links } from '../lib/site'
+import SocialLinks from '../components/SocialLinks'
 import { eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
 import { validateEmail, type MailIssue } from '../lib/email'
@@ -14,7 +14,6 @@ export default function Contact() {
   const [mailIssue, setMailIssue] = useState<MailIssue | null>(null)
   const [mailDomain, setMailDomain] = useState('')
   const [mailFix, setMailFix] = useState('')
-  const socials = links()
 
   useGSAP(
     () => {
@@ -46,6 +45,7 @@ export default function Contact() {
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (sent === 'sending') return
     const form = e.currentTarget
     const fd = new FormData(form)
     const name = String(fd.get('name') ?? '').trim()
@@ -54,12 +54,14 @@ export default function Contact() {
 
     if (!name || !from || !msg) {
       setMailIssue(null)
+      form.querySelector<HTMLElement>(!name ? '[name=name]' : !from ? '[name=email]' : '[name=message]')?.focus()
       setSent('invalid')
       return
     }
     // v23: mail formatı — hər səhvə xas cavab (boşluq, @, typo təklifi...)
     const mail = validateEmail(from)
     if (!mail.ok) {
+      form.querySelector<HTMLElement>('[name=email]')?.focus()
       setMailIssue(mail.issue)
       if (mail.issue === 'typo' && mail.fix) {
         setMailDomain(from.split('@')[1] ?? '')
@@ -127,7 +129,7 @@ export default function Contact() {
             <span>{copy.messageLabel}</span>
             <textarea name="message" rows={4} required />
           </label>
-          <button className="glass__submit" type="submit">
+          <button className="glass__submit" type="submit" disabled={sent === 'sending'}>
             <span>{copy.send}</span>
           </button>
         </form>
@@ -146,15 +148,7 @@ export default function Contact() {
 
         <aside className="glass__side">
           <p className="glass__side-label">{copy.sideLabel}</p>
-          <ul className="glass__direct">
-            {socials.map((s) => (
-              <li key={s.label}>
-                <a href={s.href} target="_blank" rel="noreferrer noopener">
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          <SocialLinks />
         </aside>
       </div>
     </section>

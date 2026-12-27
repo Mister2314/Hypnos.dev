@@ -7,6 +7,7 @@ import { eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 const DRAG_K = 0.32
 
 const DRAG_MIN = 6
+const CENTER_EPSILON = 0.8
 
 function shortest(from: number, to: number): number {
   let d = (((to - from) % 360) + 540) % 360 - 180
@@ -17,20 +18,6 @@ function shortest(from: number, to: number): number {
 /** v30: fırlanma bucağından ÖN PLANDAKI kartı tap — indeks heç vaxt scroll
  *  riyaziyyatından çıxarılmır, həmişə halqanın real bucağından hesablanır.
  *  Əvvəl scroll p*N düsturu seçilmiş kartla dəyişirdi: "aktiv görünür, önə gəlmir". */
-function frontIndex(rot: number, n: number, step: number): number {
-  let best = 0
-  let bestD = 1e9
-  for (let i = 0; i < n; i++) {
-    const a = (((rot + i * step) % 360) + 540) % 360 - 180
-    const d = Math.abs(a)
-    if (d < bestD) {
-      bestD = d
-      best = i
-    }
-  }
-  return best
-}
-
 export default function Questions() {
   const copy = useCopy()
   const faq = copy.faq
@@ -60,7 +47,7 @@ export default function Questions() {
       stage.style.setProperty('--ring-step', `${STEP}deg`)
 
       const chord = 2 * r * Math.sin(Math.PI / N)
-      const cardW = Math.max(140, Math.min(340, chord - 18))
+      const cardW = Math.max(140, Math.min(340, stage.clientWidth, chord - 18))
       stage.style.setProperty('--card-w', `${Math.round(cardW)}px`)
     }
     size()
@@ -68,12 +55,19 @@ export default function Questions() {
 
     const paint = () => {
       ring.style.transform = `translateZ(calc(var(--ring-r) * -1)) rotateY(${rot.value.toFixed(3)}deg)`
+      let centered = -1
       for (let i = 0; i < cards.length; i++) {
         const a = (((rot.value + i * STEP) % 360) + 540) % 360 - 180
         const d = Math.abs(a) / 180
-        cards[i].style.filter = `blur(${(d * 2.6).toFixed(2)}px)`
-        cards[i].style.opacity = String(1 - d * 0.62)
+        // Fade the side faces before they turn away from the viewer.
+        cards[i].style.opacity = String(Math.max(0, 1 - d * 1.75))
+        const isCentered = Math.abs(a) <= CENTER_EPSILON
+        if (isCentered !== (cards[i].dataset.front === '1')) {
+          cards[i].dataset.front = isCentered ? '1' : '0'
+        }
+        if (isCentered) centered = i
       }
+      return centered
     }
 
     const lock = (ms: number) => {
@@ -81,47 +75,65 @@ export default function Questions() {
     }
 
     pickRef.current = (i: number) => {
-      idx = i
-      setActive(i)
       rot.target = shortest(rot.value, -i * STEP)
       lock(1200)
     }
 
     stepRef.current = (dir: 1 | -1) => {
-      idx = (idx + dir + N) % N
-      setActive(idx)
-      rot.target = rot.target + dir * STEP
+      rot.target = rot.target - dir * STEP
       lock(1400)
     }
 
     if (prefersReducedMotion) {
       stage.dataset.static = '1'
-      paint()
+      pickRef.current = setActive
+      stepRef.current = dir => setActive(i => (i + dir + N) % N)
       return () => window.removeEventListener('resize', size)
     }
 
+    let tickerAttached = false
     const onScroll = () => {
-      if (performance.now() < lockedUntil) return
+      if (!tickerAttached || performance.now() < lockedUntil) return
       const rect = stage.getBoundingClientRect()
       const vh = window.innerHeight
       const p = gsap.utils.clamp(0, 1, (vh - rect.top) / (vh + rect.height))
-      rot.target = -p * 360
-      const i = frontIndex(rot.target, N, STEP)
-      if (i !== idx) idx = i
+      rot.target = shortest(rot.value, -Math.round(p * (N - 1)) * STEP)
     }
 
     const tick = () => {
       const diff = rot.target - rot.value
-      if (Math.abs(diff) < 0.02) return
+      if (!diff) return
+      if (Math.abs(diff) < 0.02) {
+        rot.value = rot.target
+        const f = paint()
+        if (f >= 0 && f !== idx) {
+          idx = f
+          setActive(f)
+        }
+        return
+      }
       rot.value += diff * 0.11
-      paint()
-      // fırlanma zamanı ön plandakı kart dəyişirsə — aktiv odur (rəng + cavab)
-      const f = frontIndex(rot.value, N, STEP)
-      if (f !== idx) {
+      const f = paint()
+      if (f >= 0 && f !== idx) {
         idx = f
         setActive(f)
       }
     }
+
+    const visibility = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !tickerAttached) {
+          gsap.ticker.add(tick)
+          tickerAttached = true
+          onScroll()
+        } else if (!entry.isIntersecting && tickerAttached) {
+          gsap.ticker.remove(tick)
+          tickerAttached = false
+        }
+      },
+      { rootMargin: '25% 0px' },
+    )
+    visibility.observe(stage)
 
     const drag = { on: false, x0: 0, rot0: 0, moved: 0 }
     const onDown = (e: PointerEvent) => {
@@ -136,22 +148,18 @@ export default function Questions() {
       if (!drag.on) return
       const dx = e.clientX - drag.x0
       drag.moved = Math.max(drag.moved, Math.abs(dx))
-      rot.target = drag.rot0 - dx * DRAG_K
+      if (drag.moved >= DRAG_MIN) rot.target = drag.rot0 + dx * DRAG_K
     }
     const onUp = () => {
       if (!drag.on) return
       drag.on = false
-      if (drag.moved >= DRAG_MIN) {
-
-        const nearest = Math.round(rot.target / STEP) * STEP
-        rot.target = nearest
-        const i = frontIndex(nearest, N, STEP)
-        idx = i
-        setActive(i)
-      }
+      rot.target = Math.round(rot.target / STEP) * STEP
       lock(1200)
     }
 
+    const preventDragClick = (event: MouseEvent) => {
+      if (event.detail && drag.moved >= DRAG_MIN) event.stopPropagation()
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight') {
         e.preventDefault()
@@ -162,8 +170,8 @@ export default function Questions() {
       }
     }
 
-    gsap.ticker.add(tick)
     window.addEventListener('scroll', onScroll, { passive: true })
+    stage.addEventListener('click', preventDragClick, true)
     stage.addEventListener('pointerdown', onDown)
     window.addEventListener('pointermove', onMove, { passive: true })
     window.addEventListener('pointerup', onUp)
@@ -173,9 +181,11 @@ export default function Questions() {
     paint()
 
     return () => {
-      gsap.ticker.remove(tick)
+      if (tickerAttached) gsap.ticker.remove(tick)
+      visibility.disconnect()
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', size)
+      stage.removeEventListener('click', preventDragClick, true)
       stage.removeEventListener('pointerdown', onDown)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
@@ -215,12 +225,13 @@ export default function Questions() {
               <button
                 type="button"
                 className="q-card"
+                style={{ '--card-index': i } as React.CSSProperties}
                 // v14: key = indeks (mətn yox) — dil dəyişəndə elementlər
                 // yerində qalır, paint() qoyduğu blur/opacity inline stilləri İTİMİR
                 key={i}
                 data-front={active === i ? '1' : '0'}
                 onClick={() => pickRef.current(i)}
-                tabIndex={-1}
+                tabIndex={prefersReducedMotion ? 0 : -1}
                 aria-label={fmt(copy.a11y.questionOf, { i: i + 1, total: N, q: item.q })}
               >
                 <span className="q-card__num">{String(i + 1).padStart(2, '0')}</span>
@@ -242,8 +253,8 @@ export default function Questions() {
         </button>
       </div>
 
-      <div className="questions__answer" key={active}>
-        <p className="questions__a-text">{faq[active].a}</p>
+      <div className="questions__answer">
+        <p className="questions__a-text" key={active} aria-live="polite">{faq[active].a}</p>
         <div className="questions__controls">
           <span className="questions__count">
             {String(active + 1).padStart(2, '0')}
@@ -258,7 +269,7 @@ export default function Questions() {
                 className="questions__dot"
                 data-active={active === i ? '1' : '0'}
                 onClick={() => pickRef.current(i)}
-                tabIndex={-1}
+                aria-pressed={active === i}
                 aria-label={fmt(copy.a11y.goToQuestion, { i: i + 1 })}
               />
             ))}

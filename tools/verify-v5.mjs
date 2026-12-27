@@ -178,7 +178,8 @@ const probe = await evalJs(`(() => {
   }
 })()`)
 
-check('11 dünya render olunur (speak 03-də, cmbyn yoxdur)', probe.worlds === 11, `${probe.worlds} dünya`)
+check('10 səhnə, əllər yalnız 02-də', probe.worlds === 10 &&
+  await evalJs(`!document.querySelector('#hands') && document.querySelectorAll('#summer .summer__hand img').length === 2 && document.querySelectorAll('.chapter-nav__link').length === 9`), `${probe.worlds} dünya`)
 check('interlude tamamilə GETDİ', probe.interludeGone === true, `interlude: ${probe.interludeGone}`)
 check('worlds bölməsi tamamilə GETDİ', probe.worldsGone === true, `worlds: ${probe.worldsGone}`)
 check(
@@ -228,6 +229,13 @@ check('ambient — boş vəziyyətdə animasiya var', probe.animated > 0, `${pro
 // ── 2b. v6 — qatar ardıcıllığı speak fəslində çəkilirmi? ───────────────────
 await evalJs(`document.querySelector('#speak').scrollIntoView({behavior:'instant'}); window.scrollBy(0, window.innerHeight * 1.6); true`)
 await sleep(2800) // manifest + ilk kadr-lar + scrub
+const hintVisible = () => evalJs("document.querySelector('.pause-hint')?.dataset.visible === 'true'")
+const firstIdle = await hintVisible()
+await evalJs("window.scrollTo(0, window.scrollY + 30)")
+await sleep(250)
+const moving = await hintVisible()
+await sleep(1200)
+check('Fasilə ipucu 30px hərəkətdən sonra yenidən görünür', firstIdle && !moving && await hintVisible())
 const vid = await evalJs(`(() => {
   const c = document.querySelector('.speak__video')
   if (!c || !c.width) return { drawn: 0 }
@@ -299,6 +307,17 @@ check('mobil — admission oxunaqlıdır (≥15px)',
 // Tarix: mobildə yalnız leap pərdədə yüklənirdi, qalanları arxa planda —
 // scroll videoyu keçirdi ("TikTok-da video donur"). Bütün seqsiyalar mount-da
 // başlamalıdır.
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  window.__plays = []
+  const play = HTMLMediaElement.prototype.play
+  HTMLMediaElement.prototype.play = function () {
+    window.__plays.push({ muted: this.muted, at: performance.now(), curtain: !!document.querySelector('.preloader'), src: this.src.slice(0, 5) })
+    window.__audio = this
+    const result = play.call(this)
+    result.catch(e => { window.__lastError = e.message })
+    return result
+  }
+` })
 await send('Page.navigate', { url: URL })
 await sleep(6000)
 const mobSeq = await evalJs(`(() => {
@@ -345,15 +364,49 @@ check(
   `${JSON.stringify(pre)} · gözlədi ${waitedMs}ms · kadrlar ${JSON.stringify(preDiag)}`,
 )
 
-// ── v26 — "Now" bloku + Threads ─────────────────────────────────────────────
+// ── İşlər + Threads ─────────────────────────────────────────────
+const audioProbe = await evalJs(`({
+  plays: window.__plays,
+  on: document.querySelector('.sound-btn').ariaPressed === 'true'
+})`)
+const [warm, audible] = audioProbe.plays
+check('Pərdə arxasında səssiz play, sonra səsli cəhd', warm?.muted && warm.curtain &&
+  audible && !audible.muted && !audible.curtain && audible.at - warm.at >= 780 &&
+  audioProbe.plays.every(p => (!p.curtain || p.muted) && p.src === 'blob:'), JSON.stringify(audioProbe))
+if (!audioProbe.on) {
+  const point = await evalJs(`(() => {
+    const r = document.querySelector('.sound-btn').getBoundingClientRect()
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  })()`)
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 })
+  }
+  for (let i = 0; i < 20; i++) {
+    await sleep(150)
+    if (await evalJs("document.querySelector('.sound-btn').ariaPressed === 'true'")) break
+  }
+}
+const playback = await evalJs(`({
+  on: document.querySelector('.sound-btn').ariaPressed,
+  paused: window.__audio?.paused, time: window.__audio?.currentTime,
+  attempts: window.__plays.length, lastError: window.__lastError,
+  active: navigator.userActivation.hasBeenActive
+})`)
+check('Səs avtomatik və ya bir kliklə açılır', playback.on === 'true' && playback.paused === false, JSON.stringify(playback))
 const v26 = await evalJs(`(() => ({
-  nowHead: document.querySelector('.work__now-head')?.textContent ?? null,
-  nowCount: document.querySelectorAll('.work__now-list li').length,
-  socials: [...document.querySelectorAll('.socials a, .glass__direct a')].map((a) => a.textContent.trim()),
+  projects: [...document.querySelectorAll('.work__title')].map(el => el.textContent.trim()),
+  portfolio: document.querySelector('.work__title a')?.href,
+  now: !!document.querySelector('.work__now'),
+  socials: [...document.querySelectorAll('.glass__direct a')].map(a => a.href),
+  signature: [...document.querySelectorAll('.signature__social a')].map(a => a.href),
+  questions: document.querySelectorAll('.q-card').length,
   sound: document.querySelector('.sound-btn')?.getAttribute('aria-pressed') ?? null,
 }))()`)
-check('v26 — "Now" bloku render olunur', v26.nowCount === 3 && !!v26.nowHead, JSON.stringify(v26))
-check('v26 — Threads siyahıda var', v26.socials.includes('Threads'), JSON.stringify(v26.socials))
+check('Portfolio linki və Lunora, Now yoxdur', !v26.now && v26.projects.join('|') === 'Portfolio|Lunora' && v26.portfolio?.includes('Portfolio-2'), JSON.stringify(v26))
+check('08 və 09 eyni beş keçidi göstərir', v26.socials.some(url => url.includes('threads.com')) &&
+  new Set(v26.socials).size === 5 && v26.socials.length === 5 && v26.signature.join() === v26.socials.join())
+check('Beş sual qalıb', v26.questions === 5)
+
 check('v27 — səs düyməsi var', v26.sound === 'true' || v26.sound === 'false', JSON.stringify(v26.sound))
 
 // ── v25 — OG şəkli: WhatsApp / X / Facebook / LinkedIn WebP GÖSTƏRMİR ───────
@@ -402,7 +455,7 @@ await sleep(3000)
 // v25 — P1: `<main key={lang}>` dil dəyişəndə bütün bölmələri YENİDƏN yaradır.
 // ChapterNav observer-i `[]` ilə bağlananda köhnə (DOM-dan çıxmış) elementlərə
 // baxırdı → fəsil göstəricisi donurdu. Bu yoxlama həmin regressiyanı tutur:
-// AZ-da signature-a scroll → nav "10" göstərməlidir.
+// AZ-da signature-a scroll → nav "09" göstərməlidir.
 await evalHardened(`(() => {
   const el = document.getElementById('signature')
   window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + 200)
@@ -415,7 +468,7 @@ const navAfterLang = await evalHardened(`(() => ({
 }))()`)
 check(
   'dil dəyişimi — ChapterNav göstəricisi İZLƏYİR (v25 P1)',
-  navAfterLang.active === '10' && navAfterLang.navLabel === 'Fəsillər',
+  navAfterLang.active === '09' && navAfterLang.navLabel === 'Fəsillər',
   `aktiv: ${JSON.stringify(navAfterLang.active)} · nav: ${JSON.stringify(navAfterLang.navLabel)}`,
 )
 
@@ -437,13 +490,55 @@ const langCheck2 = await evalJs(`(() => ({
 }))()`)
 check(
   'dil dəyişimi — səhifə canlı, xətasız (regressiya yoxlaması)',
-  langCheck.worlds === 11 &&
-    langCheck2.worlds === 11 &&
+  langCheck.worlds === 10 &&
+    langCheck2.worlds === 10 &&
     (langCheck2.v15errs || []).length === 0 &&
     pageErrors.length === errsBeforeLang &&
     !!langCheck2.h1,
   JSON.stringify({ worlds: langCheck2.worlds, errs: langCheck2.v15errs, pageErrs: pageErrors.length - errsBeforeLang, h1: (langCheck2.h1 || '').slice(0, 40) }),
 )
+
+await send('Emulation.setDeviceMetricsOverride', {width: 320, height: 700, deviceScaleFactor: 1, mobile: true})
+for (const lang of ['EN', 'AZ', 'TR']) {
+  await evalJs(`[...document.querySelectorAll('.lang-switch__btn')].find(el => el.textContent === '${lang}').click()`)
+  await sleep(600)
+  const header = await evalJs(`(() => {
+    const el = document.querySelector('.topbar__cta')
+    const r = el.getBoundingClientRect()
+    return { label: el.textContent, right: r.right, height: r.height, fits: el.scrollWidth <= el.clientWidth }
+  })()`)
+  const centered = await evalJs(`['.section__eyebrow','.section__line','.summer__caption'].every(selector => {
+    const el = document.querySelector('#summer ' + selector)
+    const box = el.getBoundingClientRect()
+    return getComputedStyle(el).textAlign === 'center' && Math.abs(box.left + box.width / 2 - innerWidth / 2) < 1
+  })`)
+  check('02 başlıq, mətn və film adı mərkəzdə ' + lang, centered)
+  check('320px ' + lang, header.right <= 320 && header.height < 40 && header.fits, JSON.stringify(header))
+}
+await evalJs(`document.querySelector('.chapter-nav__toggle').click()`)
+await sleep(350)
+check('Fəsil menyusu açılır', await evalJs(`document.querySelector('.chapter-nav__toggle').ariaExpanded === 'true' && document.querySelector('.chapter-nav__list').inert === false`))
+await evalJs(`document.querySelectorAll('.chapter-nav__link')[6].click()`)
+await sleep(2200)
+await evalJs(`document.querySelectorAll('.questions__dot')[2].click()`)
+await sleep(1600)
+const card = await evalJs(`(() => {
+  const el = document.querySelectorAll('.q-card')[2]
+  const r = el.getBoundingClientRect()
+  return { front: el.dataset.front, center: r.left + r.width / 2, width: innerWidth }
+})()`)
+check('03 kartı mərkəzdədir', card.front === '1' && Math.abs(card.center - card.width / 2) < 2, JSON.stringify(card))
+
+await evalJs("document.querySelector('.hero__work').click()")
+await sleep(2400)
+check('Girişdən işlərə keçid', await evalJs("Math.abs(document.querySelector('#work').getBoundingClientRect().top) < 3"))
+check('Geri keçiddən sonra aktiv fəsil 06', await evalJs("document.querySelector('.chapter-nav__index').textContent.trim() === '06'"))
+check('02 fotonun yumşaq fonu hazırdır', await evalJs("document.querySelector('.summer__image canvas:not([hidden])')?.width === document.querySelector('.summer__image img').naturalWidth"))
+check('07 kartların tərs üzü gizlidir və seçim sahəsi böyüdülüb', await evalJs("getComputedStyle(document.querySelector('.q-card')).backfaceVisibility === 'hidden' && document.querySelector('.questions__dot').offsetHeight >= 44"))
+check('Layihə üzlükləri və kod linki', await evalJs("document.querySelectorAll('.work__art').length === 2 && document.querySelector('.work__title a').ariaLabel.includes('GitHub')"))
+await evalJs("document.querySelector('.hero__cue').click()")
+await sleep(2400)
+check('Girişdən ilk filmə keçid', await evalJs("Math.abs(document.querySelector('#leap').getBoundingClientRect().top) < 3"))
 
 // ── Nəticə ──────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)

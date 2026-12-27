@@ -6,6 +6,16 @@ import { SPEAK } from '../lib/site'
 import { useCopy } from '../lib/i18n'
 import { mountSequence } from '../lib/sequence'
 
+// Paint the soft outline once. Scrubbing only crossfades the two layers.
+function FocusText({ text }: { text: string }) {
+  return (
+    <>
+      <span className="speak__soft" aria-hidden="true" data-ink={text} />
+      <span className="speak__ink">{text}</span>
+    </>
+  )
+}
+
 export default function SpeakOrDie() {
   const ref = useRef<HTMLElement>(null)
   const copy = useCopy()
@@ -66,13 +76,19 @@ export default function SpeakOrDie() {
         {
           yPercent: 70,
           opacity: 0,
-          filter: 'blur(12px)',
           duration: 0.16,
           stagger: 0.012,
           ease: 'power3.out',
         },
         0,
       )
+
+      tl.from(q('.speak__question .speak__ink'), {
+        opacity: 0, duration: 0.13, stagger: 0.012, ease: 'power2.out',
+      }, 0.03)
+      tl.from(q('.speak__question .speak__soft'), {
+        opacity: 1, duration: 0.14, stagger: 0.012,
+      }, 0.02)
 
       tl.fromTo(q('.speak__strike'), { scaleX: 0 }, { scaleX: 1, duration: 0.14 }, 0.06)
 
@@ -87,10 +103,13 @@ export default function SpeakOrDie() {
 
       tl.fromTo(
         q('.speak__answer'),
-        { opacity: 0, y: 30, filter: 'blur(10px)' },
-        { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.22 },
+        { opacity: 0, y: 30 },
+        { opacity: 1, y: 0, duration: 0.22 },
         0.54,
       )
+
+      tl.from(q('.speak__answer .speak__ink'), { opacity: 0, duration: 0.16 }, 0.60)
+      tl.from(q('.speak__answer .speak__soft'), { opacity: 1, duration: 0.17 }, 0.59)
 
       tl.fromTo(q('.speak__reflect'), { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.18 }, 0.76)
 
@@ -125,27 +144,27 @@ export default function SpeakOrDie() {
                 {i > 0 && ' '}
                 {i === sq.speak ? (
                   <span className="speak__word speak__pole speak__pole--speak">
-                    {w}
+                    <FocusText text={w} />
                     <span className="speak__underline" aria-hidden="true" />
                   </span>
                 ) : i === sq.die ? (
                   <span className="speak__word speak__pole speak__pole--die">
-                    {w}
+                    <FocusText text={w} />
                     <span className="speak__strike" aria-hidden="true" />
                   </span>
                 ) : (
-                  <span className="speak__word">{w}</span>
+                  <span className="speak__word"><FocusText text={w} /></span>
                 )}
+                {i === sq.words.length - 1 && <span className="speak__qmark"><FocusText text={sq.qmark} /></span>}
               </span>
             ))}
-            <span className="speak__qmark">{sq.qmark}</span>
           </h2>
 
           <p className="speak__source">— {SPEAK.source}</p>
 
           <p className="speak__admission">{copy.speakAdmission}</p>
 
-          <p className="speak__answer">{copy.speakAnswer}</p>
+          <p className="speak__answer"><FocusText text={copy.speakAnswer} /></p>
           <p className="speak__reflect">{copy.speakReflection}</p>
         </div>
       </div>

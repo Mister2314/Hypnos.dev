@@ -2,7 +2,7 @@
 
 import { useRef } from 'react'
 import Line from '../components/Line'
-import { PROJECTS, SITE } from '../lib/site'
+import { PROJECTS } from '../lib/site'
 import { eyebrow, gsap, prefersReducedMotion, useGSAP } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
 
@@ -30,20 +30,12 @@ export default function Work() {
       })
 
       gsap.from(q('.work__item'), {
-        yPercent: 105,
+        y: 36,
         opacity: 0,
         duration: 0.95,
         stagger: 0.12,
         ease: 'power3.out',
         scrollTrigger: { trigger: q('.work__list')[0], start: 'top 84%' },
-      })
-
-      gsap.from(q('.work__foot'), {
-        opacity: 0,
-        y: 16,
-        duration: 0.8,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: q('.work__foot')[0], start: 'top 94%' },
       })
     },
     { scope: ref, dependencies: [copy] },
@@ -60,11 +52,13 @@ export default function Work() {
           const year = PROJECTS[i]?.year ?? ''
           return (
             <li className="work__item" key={p.title}>
-              <span className="work__index">{String(i + 1).padStart(2, '0')}</span>
+              <div className="work__art" aria-hidden="true">
+                {href ? <span className="work__letter">P</span> : <span className="work__moon" />}
+              </div>
               <div className="work__body">
                 <h3 className="work__title">
                   {href ? (
-                    <a href={href} target="_blank" rel="noreferrer noopener">
+                    <a href={href} target="_blank" rel="noreferrer noopener" aria-label={p.title + " · " + copy.projectCode}>
                       {p.title}
                     </a>
                   ) : (
@@ -83,33 +77,12 @@ export default function Work() {
                   <span>{year}</span>
                 </p>
                 <p className="work__blurb">{p.blurb}</p>
+                {href && <span className="work__code" aria-hidden="true">{copy.projectCode}</span>}
               </div>
             </li>
           )
         })}
       </ul>
-
-      <div className="work__now">
-        <p className="work__now-head">{copy.nowHead}</p>
-        <ul className="work__now-list">
-          {copy.nowLines.map((line, i) => {
-            const href = i === copy.nowPlaylistIndex ? SITE.playlist : ''
-            return (
-              <li key={line}>
-                {href ? (
-                  <a href={href} target="_blank" rel="noreferrer noopener">
-                    {line}
-                  </a>
-                ) : (
-                  line
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-
-      <p className="work__foot">{copy.workFoot}</p>
     </section>
   )
 }
