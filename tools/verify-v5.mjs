@@ -451,6 +451,7 @@ check('06 iki layihəni saxlayır, dərc olunmamış keçid və Now yoxdur', !v2
 check('08 və 09 eyni beş keçidi göstərir', v26.socials.some(url => url.includes('threads.com')) &&
   new Set(v26.socials).size === 5 && v26.socials.length === 5 && v26.signature.join() === v26.socials.join())
 check('Beş sual qalıb', v26.questions === 5)
+check('09 imzada layihələr yoxdur', await evalJs("!(/Portfolio|Lunora/i.test(document.querySelector('#signature').textContent))"))
 
 check('v27 — səs düyməsi var', v26.sound === 'true' || v26.sound === 'false', JSON.stringify(v26.sound))
 
@@ -573,6 +574,7 @@ const card = await evalJs(`(() => {
   const r = el.getBoundingClientRect()
   return { front: el.dataset.front, center: r.left + r.width / 2, width: innerWidth }
 })()`)
+check('07 ox fəsil düyməsinin altında qalmır', await evalJs("document.querySelector('.ring-arrow--next').getBoundingClientRect().right < document.querySelector('.chapter-nav__toggle').getBoundingClientRect().left"))
 check('03 kartı mərkəzdədir', card.front === '1' && Math.abs(card.center - card.width / 2) < 2, JSON.stringify(card))
 
 await evalJs("document.querySelector('.hero__work').click()")
@@ -582,6 +584,21 @@ check('Geri keçiddən sonra aktiv fəsil 06', await evalJs("document.querySelec
 check('02 fotonun yumşaq fonu hazırdır', await evalJs("document.querySelector('.summer__image canvas:not([hidden])')?.width === document.querySelector('.summer__image img').naturalWidth"))
 check('07 kartların tərs üzü gizlidir və seçim sahəsi böyüdülüb', await evalJs("getComputedStyle(document.querySelector('.q-card')).backfaceVisibility === 'hidden' && document.querySelector('.questions__dot').offsetHeight >= 44"))
 check('06 şəkilsiz və keçidsiz, tezliklə', await evalJs("!document.querySelector('#work img,#work a,.work__art') && document.querySelectorAll('.work__status').length === 2 && document.querySelector('.work__header h2').textContent === 'Yakında.'"))
+await send('Emulation.setTouchEmulationEnabled', { enabled: true })
+const rail = await evalJs(`(() => {
+  const box = document.querySelector('.work__position input').getBoundingClientRect()
+  return { x: box.left + 11, y: box.top + box.height / 2, width: box.width - 22 }
+})()`)
+for (const f of [0, .18, .37]) {
+  await send('Input.dispatchTouchEvent', { type: f ? 'touchMove' : 'touchStart',
+    touchPoints: [{ x: rail.x + f * rail.width, y: rail.y }] })
+  await sleep(90)
+}
+const scrub = await evalJs("((el) => el.scrollLeft / (el.scrollWidth - el.clientWidth))(document.querySelector('#project-list'))")
+await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+check('06 şkala 37% mövqeyində kartı izləyir', Math.abs(scrub - .37) < .005, String(scrub))
+await sleep(700)
 await evalJs("document.querySelector('.work__controls button:last-child').click()")
 await sleep(850)
 await evalJs("document.querySelectorAll('.lang-switch__btn')[1].click()")

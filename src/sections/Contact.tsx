@@ -108,7 +108,6 @@ export default function Contact({ state }: { state: ReturnType<typeof useContact
         const field = formRef.current?.elements.namedItem(key)
         if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = ''
       }
-      for (const field of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('#contact .glass__field input, #contact textarea')) field.value = ''
     }
     setSent(result)
   }

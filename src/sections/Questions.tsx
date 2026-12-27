@@ -262,7 +262,11 @@ export default function Questions({ selection }: { selection: { question: number
       </div>
 
       <div className="questions__answer">
-        <p className="questions__a-text" key={active} aria-live="polite">{faq[active].a}</p>
+        <div className="questions__replies" aria-live="polite">
+          {faq.map((item, i) => (
+            <p key={i} className="questions__a-text" aria-hidden={active !== i}>{item.a}</p>
+          ))}
+        </div>
         <div className="questions__controls">
           <span className="questions__count">
             {String(active + 1).padStart(2, '0')}

@@ -12,39 +12,95 @@ export default function Work({ selection }: { selection: { project: number } }) 
   const count = copy.projects.length
   const drag = useRef<{ x: number; left: number; index: number } | null>(null)
 
-  const step = () => {
+  const ruler = useRef<HTMLInputElement>(null)
+  const scrubbing = useRef(false)
+  const stride = useRef(0)
+  const last = useRef(-1)
+  const clamp = (n: number) => Math.max(0, Math.min(count - 1, n))
+
+  // Both the ruler and the card treatment follow the actual fractional position.
+  // Only the two neighbouring cards change, regardless of catalogue size.
+  const paint = (position: number) => {
     const el = list.current!
-    return count > 1 ? (el.scrollWidth - el.clientWidth) / (count - 1) : 0
+    const input = ruler.current
+    if (!input) return
+    const p = clamp(position)
+    const i = Math.floor(p)
+    const previous = last.current
+    if (previous !== i) {
+      for (const k of [previous, previous + 1]) {
+        if (k >= 0 && (k < i || k > i + 1)) (el.children[k] as HTMLElement)?.style.removeProperty('--focus')
+      }
+      last.current = i
+    }
+    for (let k = i; k <= Math.min(i + 1, count - 1); k++) {
+      const item = el.children[k] as HTMLElement
+      item.style.setProperty('--focus', String(1 - Math.abs(k - p)))
+    }
+    if (!scrubbing.current) input.value = String(p + 1)
+    input.style.setProperty('--played', (100 * p / (count - 1)) + '%')
+    const n = Math.round(p)
+    if (n !== selection.project) {
+      selection.project = n
+      setActive(n)
+    }
   }
+
   const move = (index: number, instant = false) => {
-    const n = Math.max(0, Math.min(count - 1, index))
-    selection.project = n
-    setActive(n)
-    list.current!.scrollTo({ left: n * step(), behavior: instant || prefersReducedMotion ? 'instant' : 'smooth' })
+    const n = clamp(index)
+    const el = list.current!
+    const immediate = instant || prefersReducedMotion
+    el.scrollTo({ left: n * stride.current, behavior: immediate ? 'instant' : 'smooth' })
+    if (immediate) paint(n)
   }
 
   useLayoutEffect(() => {
     const el = list.current!
-    const restore = () => move(selection.project, true)
+    if (count < 2) return
+    const restore = () => {
+      stride.current = (el.scrollWidth - el.clientWidth) / (count - 1)
+      move(selection.project, true)
+    }
     restore()
     let timer = 0
     const settle = () => {
-      clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        if (!drag.current && step()) {
-          selection.project = Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / step())))
-          setActive(selection.project)
-        }
-      }, 90)
+      if (drag.current || scrubbing.current) return
+      el.removeAttribute('data-drag')
+      sync()
     }
-    el.addEventListener('scroll', settle, { passive: true })
+    function sync() {
+      if (!scrubbing.current && stride.current) paint(el.scrollLeft / stride.current)
+    }
+    const scroll = () => {
+      sync()
+      if (el.hasAttribute('data-drag') && !drag.current && !scrubbing.current) {
+        clearTimeout(timer)
+        timer = window.setTimeout(settle, 120)
+      }
+    }
+    el.addEventListener('scroll', scroll, { passive: true })
     window.addEventListener('resize', restore)
     return () => {
       clearTimeout(timer)
-      el.removeEventListener('scroll', settle)
+      el.removeEventListener('scroll', scroll)
       window.removeEventListener('resize', restore)
     }
-  }, [])
+  }, [count])
+
+  const snap = (position: number) => {
+    const n = Math.round(clamp(position))
+    const el = list.current!
+    if (Math.abs(el.scrollLeft - n * stride.current) < 1 || prefersReducedMotion) {
+      el.removeAttribute('data-drag')
+      move(n, true)
+    } else move(n)
+  }
+
+  const releaseRuler = () => {
+    if (!scrubbing.current) return
+    scrubbing.current = false
+    snap(ruler.current!.valueAsNumber - 1)
+  }
 
   const endDrag = () => {
     const el = list.current!
@@ -55,9 +111,7 @@ export default function Work({ selection }: { selection: { project: number } }) 
       if (index >= 0 && index !== active) move(index)
       return
     }
-    const target = Math.round(el.scrollLeft / (step() || 1))
-    el.removeAttribute('data-drag')
-    move(target)
+    snap(el.scrollLeft / (stride.current || 1))
   }
 
   return (
@@ -83,7 +137,7 @@ export default function Work({ selection }: { selection: { project: number } }) 
           if (target !== undefined) { e.preventDefault(); move(target) }
         }}
         onPointerDown={e => {
-          if (e.pointerType !== 'mouse' || e.button !== 0 || (e.target as HTMLElement).closest('a')) return
+          if (count < 2 || e.pointerType !== 'mouse' || e.button !== 0 || (e.target as HTMLElement).closest('a')) return
           const card = (e.target as Element).closest('li')
           const index = Array.prototype.indexOf.call(e.currentTarget.children, card)
           drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft, index }
@@ -91,7 +145,7 @@ export default function Work({ selection }: { selection: { project: number } }) 
         }}
         onPointerMove={e => {
           if (!drag.current || (!e.currentTarget.dataset.drag && Math.abs(drag.current.x - e.clientX) < 4)) return
-          e.currentTarget.dataset.drag = 'true'
+          if (!e.currentTarget.dataset.drag) e.currentTarget.dataset.drag = 'true'
           e.currentTarget.scrollLeft = drag.current.left + drag.current.x - e.clientX
         }}
         onLostPointerCapture={endDrag}>
@@ -113,8 +167,26 @@ export default function Work({ selection }: { selection: { project: number } }) 
       </ol>
       {count > 1 && <div className="work__position">
         <output aria-live="polite">{number(active + 1)} <span>/ {number(count)}</span></output>
-        <input type="range" min={1} max={count} value={active + 1} aria-label={copy.titles.work}
-          aria-valuetext={copy.projects[active]?.title} onChange={e => move(Number(e.target.value) - 1, true)} />
+        <input ref={ruler} type="range" min={1} max={count} step="any" defaultValue={active + 1}
+          aria-label={copy.titles.work} aria-controls="project-list" aria-valuetext={copy.projects[active]?.title}
+          onPointerDown={e => {
+            if (!e.isPrimary || e.button !== 0) return
+            scrubbing.current = true
+            list.current!.dataset.drag = 'true'
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onInput={e => {
+            const p = e.currentTarget.valueAsNumber - 1
+            if (!scrubbing.current) { move(Math.round(p), true); return }
+            list.current!.scrollLeft = p * stride.current
+            paint(p)
+          }}
+          onLostPointerCapture={releaseRuler} onPointerCancel={releaseRuler} onBlur={releaseRuler}
+          onKeyDown={e => {
+            const target = { ArrowLeft: active - 1, ArrowDown: active - 1, ArrowRight: active + 1,
+              ArrowUp: active + 1, Home: 0, End: count - 1 }[e.key]
+            if (target !== undefined) { e.preventDefault(); move(target, true) }
+          }} />
       </div>}
     </section>
   )

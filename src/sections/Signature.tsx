@@ -2,7 +2,7 @@ import { useScene } from '../lib/reading'
 import { useRef } from 'react'
 import Line from '../components/Line'
 import SocialLinks from '../components/SocialLinks'
-import { PROJECTS, SITE } from '../lib/site'
+import { SITE } from '../lib/site'
 import { eyebrow, gsap, prefersReducedMotion } from '../lib/scroll'
 import { useCopy } from '../lib/i18n'
 
@@ -17,7 +17,7 @@ export default function Signature() {
 
       if (prefersReducedMotion) {
         gsap.set(
-          q('.signature__close .rv, .signature__work li, .signature__ink'),
+          q('.signature__close .rv, .signature__ink'),
           { opacity: 1, y: 0, yPercent: 0 },
         )
         return
@@ -33,7 +33,7 @@ export default function Signature() {
         scrollTrigger: { id: 'signature__close', trigger: q('.signature__close')[0], start: 'top 82%' },
       })
 
-      gsap.from(q('.signature__social li, .signature__work li'), {
+      gsap.from(q('.signature__social li'), {
         y: 20,
         opacity: 0,
         duration: 0.7,
@@ -79,20 +79,6 @@ export default function Signature() {
       <Line tag="h2" className="signature__close" text={copy.signatureClose} />
 
       <SocialLinks signature />
-
-      <ul className="signature__work">
-        {PROJECTS.slice(0, 2).map((p) => (
-          <li key={p.title}>
-            {p.published && p.href ? (
-              <a href={p.href} target="_blank" rel="noreferrer noopener">
-                {p.title}
-              </a>
-            ) : (
-              <span>{p.title} · {copy.workLine}</span>
-            )}
-          </li>
-        ))}
-      </ul>
 
       <span className="signature__rule" aria-hidden="true" />
 
