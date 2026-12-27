@@ -56,13 +56,14 @@ export default function SpeakOrDie() {
 
       const source = q('.speak__pole--speak')[0] as HTMLElement
       const answer = q('.speak__answer')[0] as HTMLElement
-      const word = ref.current!.querySelector<HTMLElement>('.speak__pivot')
+      const word = q('.speak__pivot')[0] as HTMLElement
+      const slot = ref.current!.querySelector<HTMLElement>('.speak__slot')
       const ink = q('.speak__question .speak__ink')
       const intro = q('.speak__source, .speak__admission')
       // Explicit start states also apply when seeking back through the seam.
       gsap.set(q('.speak__word, .speak__qmark, .speak__ink, .speak__inner'), { opacity: 0 })
-      gsap.set(q('.speak__rest, .speak__pivot, .speak__travel'), { opacity: 0 })
-      gsap.set(answer, { opacity: word ? 1 : 0 })
+      gsap.set(q('.speak__rest, .speak__slot'), { opacity: 0 })
+      gsap.set(answer, { opacity: slot ? 1 : 0 })
       tl.to(q('.speak__inner'), { opacity: 1, duration: .045 }, 0)
       tl.fromTo(q('.speak__word, .speak__qmark'), { opacity: 0, yPercent: 46 },
         { opacity: 1, yPercent: 0, duration: .10, stagger: { amount: .07 }, ease: 'power2.out' }, .024)
@@ -74,31 +75,37 @@ export default function SpeakOrDie() {
       tl.fromTo(q('.speak__underline'), { scaleX: 0 }, { scaleX: 1, duration: .085 }, .305)
       tl.fromTo(q('.speak__admission'), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .075 }, .375)
 
-      if (word) {
-        // Measure untransformed layout, not a word already in flight. A single
-        // span carries the gold ink all the way into the translated answer.
-        const scale = () => Math.min(1.65, answer.clientWidth * .86 / word.offsetWidth)
-        const startY = () => source.offsetTop - answer.offsetTop - word.offsetTop
-          + (source.offsetHeight - word.offsetHeight) / 2
-        tl.fromTo(word, {
-          x: () => source.offsetLeft - answer.offsetLeft - word.offsetLeft,
-          y: startY,
-          scale: () => source.offsetWidth / word.offsetWidth,
-          transformOrigin: 'left center',
-        }, {
-          x: () => (answer.clientWidth - word.offsetWidth * scale()) / 2 - word.offsetLeft,
-          y: () => answer.parentElement!.clientHeight / 2 - answer.offsetTop - word.offsetTop - word.offsetHeight / 2,
-          scale, duration: .125, ease: 'power2.inOut',
-        }, .515)
-        tl.to(word, { opacity: 1, duration: .035 }, .486)
-        tl.to(q('.speak__question'), { opacity: .18, y: -12, duration: .08 }, .49)
-        tl.to(intro, { opacity: 0, y: -10, duration: .048 }, .49)
-        tl.fromTo(q('.speak__travel'), { scaleX: 0, opacity: 0 },
-          { scaleX: 1, opacity: .86, duration: .085, ease: 'power2.out' }, .56)
-        tl.to(word, { x: 0, y: 0, scale: 1, duration: .112, ease: 'power2.inOut' }, .664)
-        tl.to(q('.speak__travel'), { scaleX: 0, opacity: 0, transformOrigin: 'right center', duration: .065 }, .752)
+      if (slot) {
+        // Move the ink inside the actual question. The two stationary boxes
+        // remain measurable even while the word is in flight or reversing.
+        const inner = q('.speak__inner')[0] as HTMLElement
+        const others = q('.speak__word:not(.speak__pole--speak), .speak__qmark')
+        const originX = () => source.offsetLeft + source.offsetWidth / 2
+        const originY = () => source.offsetTop + source.offsetHeight / 2
+        const size = () => parseFloat(getComputedStyle(slot).fontSize) / parseFloat(getComputedStyle(word).fontSize)
+        const gold = '#ffce91'
+        tl.to(word, { color: gold, duration: .055 }, .447)
+        tl.to(others, { opacity: 0, duration: .066, ease: 'power1.inOut' }, .48)
+        tl.to(intro, { opacity: 0, y: -10, duration: .055 }, .48)
+
+        // Lift vertically before drifting across. A short still beat separates
+        // the question from the answer, in either direction of scroll.
+        tl.to(word, { y: () => inner.clientHeight / 2 - originY(),
+          duration: .14, ease: 'sine.inOut' }, .493)
+        tl.to(word, { x: () => inner.clientWidth / 2 - originX(),
+          scale: () => Math.min(size() * 1.65, answer.clientWidth * .86 / source.offsetWidth),
+          duration: .126, ease: 'power2.inOut' }, .507)
+        tl.to(word, { x: () => answer.offsetLeft + slot.offsetLeft + slot.offsetWidth / 2 - originX(),
+          y: () => answer.offsetTop + slot.offsetTop + slot.offsetHeight / 2 - originY(),
+          scale: size, duration: .105, ease: 'power2.inOut' }, .666)
+        tl.to(q('.speak__underline'), { scaleX: 0, transformOrigin: 'right center',
+          duration: .074, ease: 'power2.inOut' }, .696)
+
+        // Hand off at identical coordinates so the final line uses native type.
+        tl.set(slot, { opacity: 1 }, .78)
+        tl.set(word, { opacity: 0, x: 0, y: 0, scale: 1 }, .78)
         tl.to(q('.speak__rest'), { opacity: 1, duration: .057, stagger: { amount: .012 } }, .782)
-        tl.to(q('.speak__question'), { opacity: .72, y: 0, duration: .058 }, .847)
+        tl.to([...others, word], { opacity: .72, duration: .058 }, .847)
         tl.to(q('.speak__source'), { opacity: .84, y: 0, duration: .05 }, .876)
         tl.to(q('.speak__admission'), { opacity: 1, y: 0, duration: .05 }, .90)
       } else {
@@ -137,8 +144,10 @@ export default function SpeakOrDie() {
                 {i > 0 && ' '}
                 {i === sq.speak ? (
                   <span className="speak__word speak__pole speak__pole--speak">
-                    <FocusText text={w} />
-                    <span className="speak__underline" aria-hidden="true" />
+                    <span className="speak__pivot">
+                      <FocusText text={w} />
+                      <span className="speak__underline" aria-hidden="true" />
+                    </span>
                   </span>
                 ) : i === sq.die ? (
                   <span className="speak__word speak__pole speak__pole--die">
@@ -161,7 +170,7 @@ export default function SpeakOrDie() {
             {after === undefined ? copy.speakAnswer : (
               <>
                 {before && <span className="speak__rest">{before}</span>}
-                <span className="speak__pivot">{pivot}<span className="speak__travel" aria-hidden="true" /></span>
+                <span className="speak__slot">{pivot}</span>
                 <span className="speak__rest">{after}</span>
               </>
             )}

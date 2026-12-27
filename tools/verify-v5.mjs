@@ -240,6 +240,16 @@ await sleep(600)
 check('Giriş animasiyasında iki dil dəyişikliyi', await evalJs("document.querySelectorAll('main [data-world]').length === 10") && !pageErrors.length)
 await seekSpeak(-.08)
 check('03 girişdən əvvəl mətn gizlidir', await evalJs("getComputedStyle(document.querySelector('.speak__inner')).opacity === '0'"))
+await seekSpeak(.475)
+const wordAt = selector => evalJs(`(() => {
+  const word = document.querySelector('.speak__pivot')
+  const anchor = document.querySelector('${selector}')
+  if (!anchor || getComputedStyle(word).opacity !== '1') return false
+  const a = anchor.getBoundingClientRect(), b = word.getBoundingClientRect()
+  return Math.abs(a.x + a.width/2 - b.x - b.width/2) < 2 &&
+    Math.abs(a.y + a.height/2 - b.y - b.height/2) < 2
+})()`)
+check('03 söz sualın özündən başlayır', await wordAt('.speak__pole--speak'))
 await seekSpeak(.65)
 await evalJs("(async()=>{for(const d of [1,1,-1,-1]) {scrollTo(0,scrollY+d); await new Promise(requestAnimationFrame)}})()")
 await sleep(500)
@@ -255,8 +265,12 @@ await evalJs("window.filmBefore = document.querySelector('.speak__video'); docum
 await sleep(600)
 check('03 dil dəyişəndə kadr və söz yerindədir', await isolated() && await evalJs("window.filmBefore === document.querySelector('.speak__video')"))
 await evalJs("document.querySelectorAll('.lang-switch__btn')[0].click()")
+await seekSpeak(.775)
+check('03 eyni söz cavabın boş yerinə çatır', await wordAt('.speak__slot'))
 await seekSpeak(.96)
 check('03 cavab sonradan tamamlanır', await evalJs("[...document.querySelectorAll('.speak__rest')].every(e => getComputedStyle(e).opacity === '1')"))
+await seekSpeak(.46)
+check('03 geriyə sürüşəndə söz sualdakı yerinə qayıdır', await wordAt('.speak__pole--speak'))
 // ── 2b. v6 — qatar ardıcıllığı speak fəslində çəkilirmi? ───────────────────
 await evalJs(`document.querySelector('#speak').scrollIntoView({behavior:'instant'}); window.scrollBy(0, window.innerHeight * 1.6); true`)
 await sleep(2800) // manifest + ilk kadr-lar + scrub
@@ -544,7 +558,7 @@ for (const lang of ['EN', 'AZ', 'TR']) {
     return getComputedStyle(el).textAlign === 'center' && Math.abs(box.left + box.width / 2 - innerWidth / 2) < 1
   })`)
   check('02 başlıq, mətn və film adı mərkəzdə ' + lang, centered)
-  check('03 sualdakı söz cavaba keçir ' + lang, await evalJs(`document.querySelector('.speak__pole--speak').textContent.trim() === document.querySelector('.speak__pivot')?.textContent`))
+  check('03 sualdakı söz cavaba keçir ' + lang, await evalJs(`document.querySelector('.speak__pole--speak').textContent.trim() === document.querySelector('.speak__slot')?.textContent`))
   check('320px ' + lang, header.right <= 320 && header.height < 40 && header.fits, JSON.stringify(header))
 }
 await evalJs(`document.querySelector('.chapter-nav__toggle').click()`)
